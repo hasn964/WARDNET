@@ -64,6 +64,7 @@ const en = {
   // Create report
   'create.stepOf': 'Step {n} of {total}',
   'create.steps': ['Platform', 'Scammer', 'Story', 'Evidence', 'Review'],
+  'create.photoBtn': 'Add a screenshot (optional)',
   'create.whereTitle': 'Where did it happen?', 'create.whereSub': 'Pick the app or place where the scammer reached you.',
   'create.whoTitle': 'Who is the scammer?', 'create.whoSub': 'The exact account, number, or link helps us match other reports.',
   'create.accountLabel': '{platform} account, number, or link', 'create.scamKind': 'What kind of scam is it?',
@@ -176,6 +177,7 @@ const ar = {
 
   'create.stepOf': 'الخطوة {n} من {total}',
   'create.steps': ['المنصة', 'المحتال', 'القصة', 'الأدلة', 'المراجعة'],
+  'create.photoBtn': 'أضف لقطة شاشة (اختياري)',
   'create.whereTitle': 'أين حدث ذلك؟', 'create.whereSub': 'اختر التطبيق أو المكان الذي تواصل معك فيه المحتال.',
   'create.whoTitle': 'من هو المحتال؟', 'create.whoSub': 'الحساب أو الرقم أو الرابط الدقيق يساعدنا على مطابقة البلاغات.',
   'create.accountLabel': 'حساب أو رقم أو رابط على {platform}', 'create.scamKind': 'ما نوع الاحتيال؟',

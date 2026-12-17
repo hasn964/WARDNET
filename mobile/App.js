@@ -308,8 +308,10 @@ function AdminScreen({api,base,token}) {
       <Action outline title="Refresh queue" onPress={load}/><ErrorMessage message={error}/>{busy&&<ActivityIndicator color={C.accent}/>}</View></Panel>
     {selected?<Panel><View style={s.panelContent}><Action outline title="Back to queue" onPress={()=>setSelected(null)}/>
       <ReportCard item={selected} base={base} token={token} admin onSelect={()=>{}}/>
-      {selected.status==='PENDING' && <><Field label="Review reason (10+ characters)" value={reason} setValue={setReason} multiline placeholder="Describe your evidence check"/>
-        <Action title="Verify report" disabled={busy} onPress={()=>decide('VERIFIED')}/><Action title="Reject report" danger disabled={busy} onPress={()=>decide('REJECTED')}/></>}</View></Panel>
+      {selected.status==='PENDING' && <><Field label="Write a short reason first (10+ letters)" value={reason} setValue={setReason} multiline placeholder="Example: Checked the screenshots, the account is a scam"/>
+        <Text style={{marginLeft:8,marginBottom:4,fontSize:12,fontWeight:'700',color:reason.trim().length>=10?C.ok:C.muted}}>{reason.trim().length}/10</Text>
+        <ErrorMessage message={error}/>
+        <Action title={busy?'Saving…':'Verify report'} disabled={busy} onPress={()=>decide('VERIFIED')}/><Action title="Reject report" danger disabled={busy} onPress={()=>decide('REJECTED')}/></>}</View></Panel>
       :items.length?items.map(item=><ReportCard key={item.id} item={item} base={base} token={token} admin onSelect={r=>{setSelected(r);setReason('');setReportIds(String(r.id));}}/>):!busy?<Panel><Empty title="Empty queue" subtitle="No reports match this filter."/></Panel>:null}
     <Panel><View style={s.panelContent}><Text style={s.title}>Publish official alert</Text>
       <Field label="Verified report IDs (comma-separated)" value={reportIds} setValue={setReportIds} placeholder="12, 15"/>
