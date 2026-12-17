@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "WardNet",
+    "slug": "wardnet",
+    "scheme": "wardnet",
+    "version": "1.1.0",
+    "orientation": "default",
+    "userInterfaceStyle": "light",
+    "web": {"name": "WardNet"},
+    "android": {"package": "com.wardnet.testing"},
+    "plugins": [
+      ["expo-image-picker", {"photosPermission": "WardNet needs access to the screenshots you select as evidence."}],
+      "expo-secure-store"
+    ]
+  }
+}
