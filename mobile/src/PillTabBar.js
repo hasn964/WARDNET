@@ -1,13 +1,11 @@
-// Floating black bottom navigation with a raised, blue-outlined notch that slides to the active tab
+// Floating slate pill navigation; a cyan-tinted notch slides to the active tab
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NATIVE } from './motion';
-import { clayPressed, clayRaised, colors } from './theme';
+import { C, cardShadow, withAlpha } from './styles';
+import { colors, fonts, radius } from './theme';
 
-// Claymorphism: the bar is a raised pill on the app surface; the active tab is pressed into it.
-const RED = '#3D8BFF';
-const MUTED = '#9AA5B1';
 const PAD = 8;
 
 /**
@@ -29,9 +27,9 @@ export default function PillTabBar({ tabs, activeKey, onChange, bottom = 12 }) {
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
-      <View style={[styles.bar, { backgroundColor: colors.navy }, clayRaised(8)]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <View style={[styles.bar, { backgroundColor: C.card, borderColor: C.line }, cardShadow]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {width > 0 && (
-          <Animated.View pointerEvents="none" style={[styles.notch, clayPressed(4), { width: tabW, transform: [{ translateX }] }]} />
+          <Animated.View pointerEvents="none" style={[styles.notch, { backgroundColor: withAlpha(colors.cyan, 0.14), borderColor: withAlpha(colors.cyan, 0.35) }, { width: tabW, transform: [{ translateX }] }]} />
         )}
         {tabs.map((tab) => (
           <TabItem key={tab.key} tab={tab} active={tab.key === activeKey} onPress={() => onChange(tab.key)} />
@@ -61,11 +59,11 @@ function TabItem({ tab, active, onPress }) {
     >
       <Animated.View style={[styles.itemInner, { transform: [{ translateY }] }]}>
         <Animated.View style={{ transform: [{ scale }] }}>
-          <Ionicons name={active ? tab.activeIcon || tab.icon : tab.icon} size={22} color={active ? RED : MUTED} />
-          {tab.badge ? <View style={styles.badge} /> : null}
+          <Ionicons name={active ? tab.activeIcon || tab.icon : tab.icon} size={22} color={active ? C.accent : C.muted} />
+          {tab.badge ? <View style={[styles.badge, { borderColor: C.card }]} /> : null}
         </Animated.View>
-        <Animated.View style={[styles.dot, { opacity: anim, transform: [{ scale: anim }] }]} />
-        <Text numberOfLines={1} style={[styles.label, active && styles.labelActive]}>{tab.label}</Text>
+        <Animated.View style={[styles.dot, { backgroundColor: C.accent, opacity: anim, transform: [{ scale: anim }] }]} />
+        <Text numberOfLines={1} style={[styles.label, { color: active ? C.accent : C.muted }]}>{tab.label}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -79,7 +77,8 @@ const styles = StyleSheet.create({
     height: 66,
     flexDirection: 'row',
     alignItems: 'stretch',
-    borderRadius: 33,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     paddingHorizontal: PAD,
   },
   notch: {
@@ -87,15 +86,15 @@ const styles = StyleSheet.create({
     left: 0,
     top: 7,
     bottom: 7,
-    borderRadius: 26,
+    borderRadius: radius.pill,
+    borderWidth: 1,
   },
   item: { flex: 1 },
   itemInner: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  label: { fontSize: 10.5, marginTop: 2, fontWeight: '500', color: MUTED },
-  labelActive: { color: '#E4E8EC', fontWeight: '700' },
-  dot: { width: 4, height: 4, borderRadius: 2, backgroundColor: RED, marginTop: 3 },
+  label: { fontFamily: fonts.mono, fontSize: 9, letterSpacing: 0.5, textTransform: 'uppercase', marginTop: 2 },
+  dot: { width: 4, height: 4, borderRadius: 2, marginTop: 3 },
   badge: {
     position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderRadius: 5,
-    backgroundColor: RED, borderWidth: 1.5, borderColor: '#1C242D',
+    backgroundColor: colors.magenta, borderWidth: 1.5,
   },
 });

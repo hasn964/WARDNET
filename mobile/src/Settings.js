@@ -1,14 +1,15 @@
 // Settings: account + photo, dark/light mode, text size (presets + slider), language, about
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Animated, BackHandler, Easing, Image, PanResponder, Platform, Pressable, Text as RNText, View,
+  Animated, BackHandler, Easing, Image, PanResponder, Platform, Pressable, View,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
 import Constants from 'expo-constants';
 import { Ionicons } from '@expo/vector-icons';
 import { C, s } from './styles';
-import { Text } from './text';
+import { colors } from './theme';
+import { FixedText as RNText, Text } from './text';
 import { FadeIn, NATIVE, ScalePress, SlideIn, smooth } from './motion';
 import { SCALE_MAX, SCALE_MIN, SCALE_PRESETS, usePrefs } from './prefs';
 import { LANGUAGES } from './i18n';
@@ -25,7 +26,7 @@ export function Avatar({ uri, name, size = 40, ring = false }) {
       </View>
     );
   if (!ring) return inner;
-  return <View style={{ padding: 3, borderRadius: size, borderWidth: 2.5, borderColor: C.red }}>{inner}</View>;
+  return <View style={{ padding: 3, borderRadius: size, borderWidth: 2.5, borderColor: C.accent }}>{inner}</View>;
 }
 
 export default function SettingsScreen({ user, avatar, onAvatar, onLogout, onAdmin }) {
@@ -56,9 +57,9 @@ export default function SettingsScreen({ user, avatar, onAvatar, onLogout, onAdm
                   <Row icon="information-circle-outline" label={t('set.about')} onPress={() => open('about')} />
                   {user.role === 'ADMIN' && <Row icon="shield-outline" label={t('set.admin')} onPress={onAdmin} last />}
                 </Group>
-                <ScalePress onPress={onLogout} style={[s.button, { backgroundColor: C.wine, marginHorizontal: 12, marginTop: 4, flexDirection: 'row', justifyContent: 'center' }]}>
-                  <Ionicons name="log-out-outline" size={18} color={C.peach} style={{ marginRight: 8 }} />
-                  <Text style={[s.buttonText, { color: C.peach }]}>{t('set.logout')}</Text>
+                <ScalePress onPress={onLogout} style={[s.button, { backgroundColor: C.dangerBg, borderWidth: 1, borderColor: C.danger, marginHorizontal: 12, marginTop: 4, flexDirection: 'row', justifyContent: 'center' }]}>
+                  <Ionicons name="log-out-outline" size={18} color={C.danger} style={{ marginRight: 8 }} />
+                  <Text style={[s.buttonText, { color: C.danger }]}>{t('set.logout')}</Text>
                 </ScalePress>
                 <Text style={[s.small, { textAlign: 'center', marginTop: 14 }]}>WardNet · {t('about.version', { v: VERSION })}</Text>
               </View>
@@ -111,15 +112,15 @@ function AccountCard({ user, avatar, onAvatar }) {
       <View>
         <Avatar uri={avatar} name={user.username} size={92} ring />
         <ScalePress onPress={pick} scaleTo={0.85} accessibilityLabel={t('set.changePhoto')}
-          style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.card }}>
-          <Ionicons name="camera" size={16} color={C.onRed} />
+          style={{ position: 'absolute', right: -2, bottom: -2, width: 34, height: 34, borderRadius: 17, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.card }}>
+          <Ionicons name="camera" size={16} color={C.onAccent} />
         </ScalePress>
       </View>
       <Text style={[s.title, { fontSize: 20, marginTop: 12, marginBottom: 2 }]}>@{user.username}</Text>
       {!!user.phone && <Text style={s.muted}>{user.phone}</Text>}
       <View style={[s.badge, { marginTop: 10 }]}><Text style={s.badgeText}>{user.role}</Text></View>
       <View style={[s.row, { marginTop: 14 }]}>
-        <Pressable onPress={pick} hitSlop={6}><Text style={[s.strong, { color: C.peach, fontSize: 13 }]}>{t('set.changePhoto')}</Text></Pressable>
+        <Pressable onPress={pick} hitSlop={6}><Text style={[s.strong, { color: C.accent, fontSize: 13 }]}>{t('set.changePhoto')}</Text></Pressable>
         {!!avatar && (
           <>
             <Text style={[s.muted, { marginHorizontal: 10 }]}>·</Text>
@@ -155,11 +156,11 @@ function Appearance() {
           <IconBubble icon="text" />
           <Text style={s.strong}>{t('set.textSize')}</Text>
         </View>
-        <Text style={[s.strong, { color: C.peach }]}>{Math.round(scale * 100)}%</Text>
+        <Text style={[s.strong, { color: C.accent }]}>{Math.round(scale * 100)}%</Text>
       </View>
       <SizeSegment value={scale} onPick={saveScale} />
       <SizeSlider value={scale} onChange={setScale} onDone={saveScale} />
-      <View style={{ backgroundColor: C.bg, borderRadius: 14, padding: 14, marginTop: 6, marginBottom: 10, borderWidth: 1, borderColor: C.line }}>
+      <View style={{ backgroundColor: C.bg, borderRadius: 20, padding: 14, marginTop: 6, marginBottom: 10, borderWidth: 1, borderColor: C.line }}>
         <Text style={s.text}>{t('set.preview')}</Text>
       </View>
     </Group>
@@ -172,14 +173,14 @@ function ThemeSwitch({ on, onToggle }) {
   useEffect(() => {
     Animated.spring(v, { toValue: on ? 1 : 0, friction: 7, tension: 90, useNativeDriver: false }).start();
   }, [on, v]);
-  const bg = v.interpolate({ inputRange: [0, 1], outputRange: [C.line, C.red] });
+  const bg = v.interpolate({ inputRange: [0, 1], outputRange: [C.line, C.accent] });
   const x = v.interpolate({ inputRange: [0, 1], outputRange: [3, 27] });
   const spin = v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
   return (
     <Pressable onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked: on }} hitSlop={8}>
       <Animated.View style={{ width: 56, height: 32, borderRadius: 16, backgroundColor: bg, justifyContent: 'center' }}>
-        <Animated.View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate: spin }] }}>
-          <Ionicons name={on ? 'moon' : 'sunny'} size={15} color={on ? '#1C242D' : '#E0902F'} />
+        <Animated.View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate: spin }] }}>
+          <Ionicons name={on ? 'moon' : 'sunny'} size={15} color={on ? colors.black : colors.heat.medium} />
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -201,16 +202,16 @@ function SizeSegment({ value, onPick }) {
   const translateX = pos.interpolate({ inputRange: [0, 2], outputRange: [0, segW * 2] });
   return (
     <View onLayout={(e) => setW(e.nativeEvent.layout.width - 8)}
-      style={{ flexDirection: 'row', backgroundColor: C.bg, borderRadius: 14, padding: 4, marginTop: 12, borderWidth: 1, borderColor: C.line }}>
+      style={{ flexDirection: 'row', backgroundColor: C.bg, borderRadius: 999, padding: 4, marginTop: 12, borderWidth: 1, borderColor: C.line }}>
       {w > 0 && (
-        <Animated.View style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: segW, borderRadius: 10, backgroundColor: C.red, opacity: vis, transform: [{ translateX }] }} />
+        <Animated.View style={{ position: 'absolute', top: 4, bottom: 4, left: 4, width: segW, borderRadius: 999, backgroundColor: C.accent, opacity: vis, transform: [{ translateX }] }} />
       )}
       {SCALE_PRESETS.map((p, i) => {
         const on = i === index;
         return (
           <Pressable key={p.key} onPress={() => onPick(p.value)} style={{ flex: 1, alignItems: 'center', paddingVertical: 9 }}>
-            <RNText style={{ fontSize: 12 + i * 3, fontWeight: '800', color: on ? C.onRed : C.muted }}>A</RNText>
-            <RNText style={{ fontSize: 11, fontWeight: '700', color: on ? C.onRed : C.muted, marginTop: 1 }}>{t(`set.${p.key}`)}</RNText>
+            <RNText style={{ fontSize: 12 + i * 3, fontWeight: '800', color: on ? C.onAccent : C.muted }}>A</RNText>
+            <RNText style={{ fontSize: 11, fontWeight: '700', color: on ? C.onAccent : C.muted, marginTop: 1 }}>{t(`set.${p.key}`)}</RNText>
           </Pressable>
         );
       })}
@@ -261,7 +262,7 @@ function SizeSlider({ value, onChange, onDone }) {
         onLayout={(e) => { wRef.current = e.nativeEvent.layout.width; setW(e.nativeEvent.layout.width); }}
         {...pan.panHandlers}>
         <View pointerEvents="none" style={{ height: 6, borderRadius: 3, backgroundColor: C.line, overflow: 'hidden' }}>
-          <Animated.View style={{ height: 6, width: fill, backgroundColor: C.red, borderRadius: 3 }} />
+          <Animated.View style={{ height: 6, width: fill, backgroundColor: C.accent, borderRadius: 3 }} />
         </View>
         {w > 0 && SCALE_PRESETS.map((p) => (
           <View key={p.key} pointerEvents="none" style={{
@@ -271,9 +272,9 @@ function SizeSlider({ value, onChange, onDone }) {
         ))}
         {w > 0 && (
           <Animated.View pointerEvents="none" style={{
-            position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFFFFF',
-            borderWidth: 3, borderColor: C.red, transform: [{ translateX: knobX }],
-            ...Platform.select({ web: { boxShadow: '0 2px 6px rgba(0,0,0,0.35)' }, default: { elevation: 4 } }),
+            position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: colors.white,
+            borderWidth: 3, borderColor: C.accent, transform: [{ translateX: knobX }],
+            ...Platform.select({ web: { boxShadow: '0 2px 6px ' + C.scrim }, default: { elevation: 4 } }),
           }} />
         )}
       </View>
@@ -289,8 +290,8 @@ function SubHeader({ title, onBack }) {
   return (
     <View style={{ paddingHorizontal: 10, paddingTop: 10 }}>
       <ScalePress onPress={onBack} scaleTo={0.9} style={[s.row, { alignSelf: 'flex-start', padding: 6 }]}>
-        <Ionicons name="chevron-back" size={22} color={C.peach} />
-        <Text style={[s.strong, { color: C.peach }]}>{t('set.back')}</Text>
+        <Ionicons name="chevron-back" size={22} color={C.accent} />
+        <Text style={[s.strong, { color: C.accent }]}>{t('set.back')}</Text>
       </ScalePress>
       <Text style={[s.title, { fontSize: 24, paddingHorizontal: 6, marginTop: 4 }]}>{title}</Text>
     </View>
@@ -312,8 +313,8 @@ function LanguagePage({ onBack }) {
                 <Text style={s.strong}>{l.native}</Text>
                 <Text style={s.small}>{l.label}</Text>
               </View>
-              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? C.red : C.line, alignItems: 'center', justifyContent: 'center' }}>
-                {on && <FadeIn from={0} duration={200}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.red }} /></FadeIn>}
+              <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: 2, borderColor: on ? C.accent : C.line, alignItems: 'center', justifyContent: 'center' }}>
+                {on && <FadeIn from={0} duration={200}><View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: C.accent }} /></FadeIn>}
               </View>
             </Pressable>
           );
@@ -335,7 +336,7 @@ function AboutPage({ onBack }) {
     <View>
       <SubHeader title={t('set.about')} onBack={onBack} />
       <FadeIn style={[s.panel, { padding: 18, marginTop: 12 }]}>
-        <Text style={[s.brand, { fontSize: 28 }]}>Ward<Text style={{ color: C.peach }}>Net</Text></Text>
+        <Text style={[s.brand, { fontSize: 28 }]}>Ward<Text style={{ color: C.accent }}>Net</Text></Text>
         <Text style={[s.muted, { marginBottom: 10 }]}>{t('tagline')}</Text>
         <Text style={[s.text, { lineHeight: 22 }]}>{t('about.lead')}</Text>
       </FadeIn>
@@ -343,8 +344,8 @@ function AboutPage({ onBack }) {
         {steps.map((st, i) => (
           <FadeIn key={st.title} delay={120 + i * 90} style={{ flexDirection: 'row', paddingVertical: 10 }}>
             <View style={{ alignItems: 'center', marginRight: 14 }}>
-              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={st.icon} size={19} color={C.onRed} />
+              <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={st.icon} size={19} color={C.onAccent} />
               </View>
               {i < steps.length - 1 && <View style={{ width: 2, flex: 1, minHeight: 16, backgroundColor: C.line, marginTop: 6 }} />}
             </View>
@@ -392,7 +393,7 @@ function Row({ icon, label, value, onPress, last = false }) {
 function IconBubble({ icon }) {
   return (
     <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: C.bg, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
-      <Ionicons name={icon} size={17} color={C.peach} />
+      <Ionicons name={icon} size={17} color={C.accent} />
     </View>
   );
 }
@@ -400,7 +401,7 @@ function IconBubble({ icon }) {
 function InfoCard({ icon, title, body }) {
   return (
     <View style={[s.panel, { flexDirection: 'row', padding: 14, marginTop: 10 }]}>
-      <Ionicons name={icon} size={20} color={C.peach} style={{ marginRight: 12, marginTop: 1 }} />
+      <Ionicons name={icon} size={20} color={C.accent} style={{ marginRight: 12, marginTop: 1 }} />
       <View style={{ flex: 1 }}>
         <Text style={s.strong}>{title}</Text>
         <Text style={[s.muted, { marginTop: 3 }]}>{body}</Text>

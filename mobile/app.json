@@ -5,12 +5,17 @@
     "scheme": "wardnet",
     "version": "1.1.0",
     "orientation": "default",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#05080B",
+    "splash": {"backgroundColor": "#05080B"},
+    "androidStatusBar": {"barStyle": "light-content", "backgroundColor": "#05080B"},
     "web": {"name": "WardNet"},
     "android": {"package": "com.wardnet.testing"},
     "plugins": [
       ["expo-image-picker", {"photosPermission": "WardNet needs access to the screenshots you select as evidence."}],
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-font",
+      ["expo-splash-screen", {"backgroundColor": "#05080B"}]
     ]
   }
 }

@@ -5,6 +5,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { File } from 'expo-file-system';
 import { Ionicons } from '@expo/vector-icons';
 import { C, s } from './styles';
+import { AccentFill } from './ui';
+import { radius } from './theme';
 import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
 import { FadeIn, NATIVE, ScalePress, SlideIn, smooth } from './motion';
@@ -131,14 +133,15 @@ export default function CreateReport({ api, onDone }) {
           <Text style={s.small}>{t('create.stepOf', { n: step + 1, total: STEP_COUNT })}</Text>
         </View>
         <View style={{ height: 4, borderRadius: 2, backgroundColor: C.line, marginTop: 12, overflow: 'hidden' }}>
-          <Animated.View style={{ height: 4, borderRadius: 2, backgroundColor: C.red, width }} />
+          <Animated.View style={{ height: 4, borderRadius: 2, backgroundColor: C.accent, width }} />
         </View>
         <View style={[s.between, { marginTop: 8 }]}>
           {steps.map((label, i) => (
             <Pressable key={label} onPress={() => (i < step ? go(i) : null)} hitSlop={6}>
-              <Text style={{ fontSize: 11, fontWeight: i === step ? '800' : '600', color: i === step ? C.text : i < step ? C.peach : C.muted }}>
-                {i < step ? '✓ ' : ''}{label}
-              </Text>
+              <View style={s.row}>
+                {i < step && <Ionicons name="checkmark" size={11} color={C.accent} style={{ marginRight: 3 }} />}
+                <Text style={{ fontSize: 11, fontWeight: i === step ? '800' : '600', color: i === step ? C.text : i < step ? C.accent : C.muted }}>{label}</Text>
+              </View>
             </Pressable>
           ))}
         </View>
@@ -154,10 +157,10 @@ export default function CreateReport({ api, onDone }) {
                   return (
                     <View key={p.key} style={{ width: '33.33%', padding: 5 }}>
                       <ScalePress scaleTo={0.93} onPress={() => { set({ platform: p.key }); setError(''); }}
-                        style={[tileStyle(), on && { borderColor: C.red, backgroundColor: 'rgba(31,111,255,0.18)' }]}>
+                        style={[tileStyle(), on && { borderColor: C.accent, backgroundColor: C.accentSoft }]}>
                         <Ionicons name={p.icon} size={26} color={on ? C.text : C.muted} />
                         <Text numberOfLines={1} style={{ color: on ? C.text : C.muted, fontSize: 12, fontWeight: '700', marginTop: 8 }}>{t(`platform.${p.key}`)}</Text>
-                        {on && <Ionicons name="checkmark-circle" size={16} color={C.peach} style={{ position: 'absolute', top: 6, right: 6 }} />}
+                        {on && <Ionicons name="checkmark-circle" size={16} color={C.accent} style={{ position: 'absolute', top: 6, right: 6 }} />}
                       </ScalePress>
                     </View>
                   );
@@ -189,8 +192,8 @@ export default function CreateReport({ api, onDone }) {
               <View style={{ flexDirection: 'row' }}>
                 {[[t('create.no'), false], [t('create.yes'), true]].map(([label, val]) => (
                   <ScalePress key={String(val)} scaleTo={0.94} onPress={() => { smooth(); set({ lost: f.lost === val ? null : val }); }}
-                    style={[segStyle(), f.lost === val && { backgroundColor: val ? C.red : C.card, borderColor: val ? C.red : C.peach }]}>
-                    <Text style={{ color: f.lost === val ? (val ? C.onRed : C.text) : C.muted, fontWeight: '700' }}>{label}</Text>
+                    style={[segStyle(), f.lost === val && { backgroundColor: val ? C.accent : C.card, borderColor: C.accent }]}>
+                    <Text style={{ color: f.lost === val ? (val ? C.onAccent : C.text) : C.muted, fontWeight: '700' }}>{label}</Text>
                   </ScalePress>
                 ))}
               </View>
@@ -201,7 +204,7 @@ export default function CreateReport({ api, onDone }) {
               <Input value={f.story} onChangeText={(v) => set({ story: v })} multiline placeholder={t('create.storyPh')} />
               <View style={s.between}>
                 <Text style={[s.small, { flex: 1 }]}>{t('create.noSecrets')}</Text>
-                <Text style={{ fontSize: 11, fontWeight: '700', color: f.story.trim().length >= MIN_STORY ? C.peach : C.muted }}>
+                <Text style={{ fontSize: 11, fontWeight: '700', color: f.story.trim().length >= MIN_STORY ? C.accent : C.muted }}>
                   {f.story.trim().length}/{MIN_STORY}
                 </Text>
               </View>
@@ -220,8 +223,8 @@ export default function CreateReport({ api, onDone }) {
                           <Image source={{ uri: p.uri }} style={{ width: '100%', height: '100%', borderRadius: 14 }} />
                           <Pressable accessibilityLabel="Remove" hitSlop={8}
                             onPress={() => { smooth(); set({ photos: f.photos.filter((_, j) => j !== i) }); }}
-                            style={{ position: 'absolute', top: 6, right: 6, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: 12 }}>
-                            <Ionicons name="close" size={18} color="#fff" style={{ padding: 3 }} />
+                            style={{ position: 'absolute', top: 6, right: 6, backgroundColor: C.scrimStrong, borderRadius: 12 }}>
+                            <Ionicons name="close" size={18} color={C.onMedia} style={{ padding: 3 }} />
                           </Pressable>
                         </FadeIn>
                       ) : (
@@ -236,7 +239,7 @@ export default function CreateReport({ api, onDone }) {
                 })}
               </View>
               <View style={[s.row, { marginTop: 12 }]}>
-                <Ionicons name="lock-closed-outline" size={14} color={C.peach} />
+                <Ionicons name="lock-closed-outline" size={14} color={C.accent} />
                 <Text style={[s.small, { marginLeft: 6, flex: 1 }]}>{t('create.private')}</Text>
               </View>
             </Section>
@@ -251,7 +254,7 @@ export default function CreateReport({ api, onDone }) {
               <Pressable onPress={() => go(2)} style={{ backgroundColor: C.bg, borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 12, marginTop: 6 }}>
                 <View style={[s.between, { marginBottom: 6 }]}>
                   <Text style={s.label}>{t('create.description')}</Text>
-                  <Ionicons name="create-outline" size={15} color={C.peach} />
+                  <Ionicons name="create-outline" size={15} color={C.accent} />
                 </View>
                 <Text style={s.text}>{compose()}</Text>
               </Pressable>
@@ -270,10 +273,11 @@ export default function CreateReport({ api, onDone }) {
           <View style={{ flex: 1 }}>
             <ScalePress onPress={() => (last ? submit() : go(step + 1))} disabled={busy}
               style={[s.button, { flexDirection: 'row', justifyContent: 'center' }, busy && { opacity: 0.6 }]}>
+              <AccentFill />
               <Text style={s.buttonText}>
                 {last ? (busy ? t('create.submitting') : t('create.submit')) : step === 3 && !f.photos.length ? t('create.skip') : t('create.continue')}
               </Text>
-              {!busy && <Ionicons name={last ? 'send' : 'arrow-forward'} size={16} color={C.onRed} style={{ marginLeft: 8 }} />}
+              {!busy && <Ionicons name={last ? 'send' : 'arrow-forward'} size={16} color={C.onAccent} style={{ marginLeft: 8 }} />}
             </ScalePress>
           </View>
         </View>
@@ -297,7 +301,7 @@ function Section({ title, subtitle, children }) {
 function Label({ icon, children }) {
   return (
     <View style={[s.row, { marginTop: 14, marginBottom: 6 }]}>
-      <Ionicons name={icon} size={14} color={C.peach} style={{ marginRight: 6 }} />
+      <Ionicons name={icon} size={14} color={C.accent} style={{ marginRight: 6 }} />
       <Text style={{ color: C.text, fontSize: 13, fontWeight: '700', flex: 1 }}>{children}</Text>
     </View>
   );
@@ -309,7 +313,7 @@ function Input({ multiline, ...props }) {
     <TextInput {...props} multiline={multiline} placeholderTextColor={C.muted} autoCorrect={false}
       autoCapitalize="none" maxFontSizeMultiplier={1.2}
       onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
-      style={[s.input, { marginBottom: 6, borderRadius: 14, paddingVertical: 11 }, multiline && { minHeight: 130, textAlignVertical: 'top' }, focus && { borderColor: C.peach }]} />
+      style={[s.input, { marginBottom: 6, paddingVertical: 11 }, multiline && { minHeight: 130, textAlignVertical: 'top', borderRadius: radius.md }, focus && { borderColor: C.accent }]} />
   );
 }
 
@@ -321,7 +325,7 @@ function Chips({ values, selected, onSelect, multi = false }) {
         return (
           <ScalePress key={v} scaleTo={0.92} onPress={() => onSelect(v)}
             style={[s.chip, { marginBottom: 7, flexDirection: 'row', alignItems: 'center', paddingVertical: 7 }, on && s.chipSelected]}>
-            {on && <Ionicons name="checkmark" size={13} color={C.onRed} style={{ marginRight: 4 }} />}
+            {on && <Ionicons name="checkmark" size={13} color={C.onAccent} style={{ marginRight: 4 }} />}
             <Text style={[s.chipLabel, { fontSize: 12.5 }, on && s.chipLabelSelected]}>{v}</Text>
           </ScalePress>
         );
@@ -351,13 +355,13 @@ function Success({ onView, onAnother }) {
   }, [pop]);
   return (
     <View style={[s.feed, { alignItems: 'center', paddingHorizontal: 24, paddingTop: 60 }]}>
-      <Animated.View style={{ transform: [{ scale: pop }], opacity: pop, width: 96, height: 96, borderRadius: 48, backgroundColor: C.red, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.peach }}>
-        <Ionicons name="checkmark" size={52} color={C.onRed} />
+      <Animated.View style={{ transform: [{ scale: pop }], opacity: pop, width: 96, height: 96, borderRadius: 48, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 3, borderColor: C.accent }}>
+        <Ionicons name="checkmark" size={52} color={C.onAccent} />
       </Animated.View>
       <FadeIn delay={180} style={{ alignItems: 'center', width: '100%' }}>
         <Text style={[s.title, { fontSize: 22, marginTop: 22 }]}>{t('create.done')}</Text>
         <Text style={[s.muted, { textAlign: 'center', marginBottom: 20 }]}>{t('create.doneSub')}</Text>
-        <ScalePress onPress={onView} style={[s.button, { alignSelf: 'stretch' }]}><Text style={s.buttonText}>{t('create.viewMine')}</Text></ScalePress>
+        <ScalePress onPress={onView} style={[s.button, { alignSelf: 'stretch' }]}><AccentFill /><Text style={s.buttonText}>{t('create.viewMine')}</Text></ScalePress>
         <ScalePress onPress={onAnother} style={[s.button, s.outline, { alignSelf: 'stretch' }]}><Text style={[s.buttonText, s.outlineText]}>{t('create.another')}</Text></ScalePress>
       </FadeIn>
     </View>
@@ -366,10 +370,10 @@ function Success({ onView, onAnother }) {
 
 // Functions (not constants) so they pick up the current dark/light colours
 const tileStyle = () => ({
-  aspectRatio: 1, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.bg,
+  aspectRatio: 1, borderRadius: radius.md, borderWidth: 1, borderColor: C.line, backgroundColor: C.card,
   alignItems: 'center', justifyContent: 'center',
 });
 const segStyle = () => ({
-  flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, borderWidth: 1.5,
-  borderColor: C.line, backgroundColor: C.bg, marginRight: 8,
+  flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: radius.pill, borderWidth: 1,
+  borderColor: C.line, backgroundColor: C.card, marginRight: 8,
 });

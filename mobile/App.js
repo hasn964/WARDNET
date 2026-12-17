@@ -5,8 +5,13 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { C, s } from './src/styles';
-import { TAB_BAR_SPACE, palettes } from './src/theme';
+import * as SplashScreen from 'expo-splash-screen';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useFonts, Inter_400Regular, Inter_600SemiBold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
+import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono';
+import { C, s, TAB_BAR_SPACE, heatColor, withAlpha } from './src/styles';
+import { colors, fonts, gradients, radius } from './src/theme';
+import { AccentFill, Wordmark } from './src/ui';
 import { Text, TextInput } from './src/text';
 import { PrefsProvider, getPref, setPref, usePrefs } from './src/prefs';
 import PillTabBar from './src/PillTabBar';
@@ -17,6 +22,8 @@ import SocialFeed, { MyPageButton } from './src/Social';
 import SettingsScreen, { Avatar, ProfileScreen } from './src/Settings';
 import { FadeIn, NATIVE, ScalePress, ScreenFade, SlideIn, smooth, stagger } from './src/motion';
 import { DEFAULT_API_URL, discoverServer, keys, loadSetting, saveSetting, request, fetchPrivateImage, normalizeBaseUrl } from './src/api';
+
+SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const NAV = [
@@ -31,9 +38,10 @@ const dateText = (iso) => (iso ? new Date(iso).toLocaleDateString() : '');
 
 function Action({ title, onPress, outline = false, disabled = false, danger = false, style }) {
   return <Pressable accessibilityRole="button" disabled={disabled} onPress={onPress}
-    style={[s.button, outline && s.outline, danger && { backgroundColor: C.wine }, disabled && {opacity:0.5}, style]}>
-    <Text style={[s.buttonText, outline && s.outlineText, danger && {color:C.peach}]}>{title}</Text>
-    <Ionicons name="arrow-forward" size={20} color={outline?C.red:danger?C.peach:C.onRed}/>
+    style={[s.button, outline && s.outline, danger && { backgroundColor: C.dangerBg, borderWidth: 1, borderColor: C.danger }, disabled && {opacity:0.5}, style]}>
+    {!outline&&!danger&&<AccentFill/>}
+    <Text style={[s.buttonText, outline && s.outlineText, danger && {color:C.danger}]}>{title}</Text>
+    <Ionicons name="arrow-forward" size={20} color={outline?C.accent:danger?C.danger:C.onAccent}/>
   </Pressable>;
 }
 function Field({label, value, setValue, placeholder, secure = false, multiline = false, keyboardType}) {
@@ -60,7 +68,7 @@ function StrengthBar({password}) {
   const {t}=usePrefs();
   if (!password) return null;
   const score=passwordScore(password);
-  const color=score<=1?'#E5484D':score===2?'#E5A13A':score===3?'#4FA3FF':'#2FBF71';
+  const color=score<=1?colors.heat.high:score===2?colors.heat.medium:score===3?colors.cyanLight:colors.heat.low;
   return <View style={{marginTop:2,marginBottom:6}}>
     <View style={{flexDirection:'row'}}>
       {[1,2,3,4].map(i=><View key={i} style={{flex:1,height:5,borderRadius:3,marginRight:i<4?4:0,backgroundColor:i<=score?color:C.line}}/>)}
@@ -73,7 +81,12 @@ function StrengthBar({password}) {
   </View>;
 }
 function ErrorMessage({message}) { return message ? <Text style={s.warning}>{message}</Text> : null; }
-function Badge({text}) { return <View style={s.badge}><Text style={s.badgeText}>{text}</Text></View>; }
+// Heat (danger) level pill: low / medium / high use the semantic heat colours
+function Badge({text, level}) {
+  if(!level) return <View style={s.badge}><Text style={s.badgeText}>{text}</Text></View>;
+  const c=heatColor(level);
+  return <View style={[s.badge,{backgroundColor:withAlpha(c,0.16),borderWidth:1,borderColor:c}]}><Text style={[s.badgeText,{color:c}]}>{text}</Text></View>;
+}
 function Empty({title, subtitle}) { return <View style={{alignItems:'center', padding:30}}><Text style={s.strong}>{title}</Text><Text style={[s.muted,{textAlign:'center',marginTop:8}]}>{subtitle}</Text></View>; }
 // WardNet logo: a pixel-art shield with a check mark (same artwork as assets/logo.svg)
 const SHIELD=[[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [3, 8], [4, 8], [5, 8], [4, 9]];
@@ -82,7 +95,7 @@ function Logo({size=34}) {
   const px=size/10;
   return <View accessibilityLabel="WardNet" style={{width:px*9,height:size}}>
     {SHIELD.map(([x,y])=><View key={x+'-'+y} style={{position:'absolute',left:x*px,top:y*px,width:px+0.5,height:px+0.5,
-      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.text:C.red}}/>)}
+      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.text:C.accent}}/>)}
   </View>;
 }
 // Pixel-art verified seal: a solid blue octagon badge with a pixel check mark cut into it
@@ -94,12 +107,12 @@ function PixelCheck({px=2}) {
   const size=GRID*px;
   const isCheck=(x,y)=>CHECK.some(([a,b])=>a===x&&b===y);
   return <View accessibilityLabel="Verified" style={{width:size,height:size}}>
-    {SEAL.map(([x,y])=><View key={x+'-'+y} style={{position:'absolute',left:x*px,top:y*px,width:px,height:px,backgroundColor:isCheck(x,y)?C.onRed:C.red}}/>)}
+    {SEAL.map(([x,y])=><View key={x+'-'+y} style={{position:'absolute',left:x*px,top:y*px,width:px,height:px,backgroundColor:isCheck(x,y)?C.onAccent:C.accent}}/>)}
   </View>;
 }
 function Backdrop() {
-  const ring={position:'absolute',borderWidth:1,borderColor:C.red,opacity:0.7};
-  const fill={position:'absolute',backgroundColor:C.red,opacity:0.2};
+  const ring={position:'absolute',borderWidth:1,borderColor:C.accent,opacity:0.25};
+  const fill={position:'absolute',backgroundColor:C.accent,opacity:0.07};
   return <View pointerEvents="none" style={{position:'absolute',top:0,left:0,right:0,bottom:0,overflow:'hidden'}}>
     <View style={[fill,{width:300,height:300,borderRadius:150,top:-130,left:-110}]}/>
     <View style={[fill,{width:240,height:240,borderRadius:120,top:120,right:-120}]}/>
@@ -124,7 +137,7 @@ function CardHeader({avatar='W', name, subtitle, right, hideName=false}) {
 function PostActions({detail, onDetails}) {
   const {t}=usePrefs();
   return <View style={[s.between,{paddingHorizontal:15,paddingVertical:11,borderTopWidth:1,borderTopColor:C.line}]}>
-    <Text style={s.muted}>{detail}</Text><Pressable onPress={onDetails}><Text style={[s.strong,{fontSize:13,color:C.peach}]}>{t('mine.viewDetails')}  ›</Text></Pressable>
+    <Text style={s.muted}>{detail}</Text><Pressable onPress={onDetails} style={s.row}><Text style={[s.strong,{fontSize:13,color:C.accent}]}>{t('mine.viewDetails')} </Text><Ionicons name="chevron-forward" size={14} color={C.accent}/></Pressable>
   </View>;
 }
 function IconAction({name,label,onPress}) {
@@ -138,13 +151,13 @@ function AlertCard({item}) {
   const toggle=()=>{smooth();setExpanded(v=>!v);};
   const share=()=>Share.share({message:`WardNet — ${t('feed.verifiedAlert')}: ${item.title}\n${item.target}\n\n${item.description}`}).catch(()=>{});
   return <View style={s.post}><CardHeader hideName avatar="!" name="wardnet.security" subtitle={`${item.platform?t(`platform.${item.platform}`):'ALERT'} · ${t('feed.verifiedAlert')}`}
-    right={<Badge text={item.threat_level}/>}/>
+    right={<Badge text={item.threat_level} level={item.threat_level}/>}/>
     <View style={[s.deepCard,{aspectRatio:1,justifyContent:'flex-end'}]}>
-      <Ionicons name="warning" size={230} color="rgba(61,139,255,0.10)" style={{position:'absolute',right:-40,top:-30}}/>
-      <View style={{position:'absolute',top:-60,right:-60,width:190,height:190,borderRadius:95,backgroundColor:'rgba(45,123,255,0.22)'}}/>
-      <Text style={[s.eyebrow,{color:C.peach,marginBottom:8}]}>{t('feed.official')}</Text>
-      <View style={{height:1,backgroundColor:C.onDeep,opacity:0.4,marginBottom:12}}/>
-      <Text style={{color:C.onDeep,fontSize:24,fontWeight:'600',lineHeight:31}} numberOfLines={4}>{item.title}</Text>
+      <Ionicons name="warning" size={230} color={withAlpha(colors.cyan,0.10)} style={{position:'absolute',right:-40,top:-30}}/>
+      <View style={{position:'absolute',top:-60,right:-60,width:190,height:190,borderRadius:95,backgroundColor:withAlpha(colors.cyan,0.18)}}/>
+      <Text style={[s.eyebrow,{color:C.accent,marginBottom:8}]}>{t('feed.official')}</Text>
+      <View style={{height:1,backgroundColor:C.text,opacity:0.4,marginBottom:12}}/>
+      <Text style={{color:C.text,fontSize:24,fontWeight:'800',letterSpacing:-1,lineHeight:30}} numberOfLines={4}>{item.title}</Text>
     </View>
     <View style={[s.row,{paddingHorizontal:12,paddingTop:10}]}>
       <IconAction name={expanded?'chevron-up-circle-outline':'information-circle-outline'} label={t('feed.details')} onPress={toggle}/>
@@ -167,7 +180,7 @@ function VerifiedReportCard({item}) {
       subtitle={`${item.platform?t(`platform.${item.platform}`):''} · ${item.scam_type}`}
       right={<PixelCheck/>}/>
     <Pressable onPress={()=>{smooth();setExpanded(v=>!v);}} style={[s.deepCard,{marginTop:2}]}>
-      <Text style={{color:C.onDeep,fontSize:18,fontWeight:'600',marginBottom:6}} numberOfLines={2}>{item.target}</Text>
+      <Text style={{color:C.text,fontSize:18,fontWeight:'600',marginBottom:6}} numberOfLines={2}>{item.target}</Text>
       <Text style={s.onDeepText} numberOfLines={expanded?undefined:5}>{item.description}</Text>
       <Text style={[s.onDeepText,{fontSize:10,opacity:0.6,marginTop:10,letterSpacing:0.5}]}>{item.created_at?dateText(item.created_at).toUpperCase():''}</Text>
     </Pressable>
@@ -198,7 +211,7 @@ function PrivatePhoto({base,token,url}) {
 function ReportCard({item,base,token,admin=false,onSelect}) {
   const {t}=usePrefs();
   const [expanded,setExpanded]=useState(false);
-  const statusColor = item.status==='VERIFIED'?C.peach:item.status==='REJECTED'?C.red:C.muted;
+  const statusColor = item.status==='VERIFIED'?colors.heat.low:item.status==='REJECTED'?colors.heat.high:C.muted;
   return <View style={s.post}><CardHeader avatar={(item.platform||'R')[0].toUpperCase()}
       name={admin?t('mine.reportNo',{id:item.id}):t('mine.myReport')} subtitle={`${item.platform?t(`platform.${item.platform}`):''} · ${item.scam_type}`}
       right={item.status==='VERIFIED'?<PixelCheck/>:<Text style={{color:statusColor,fontSize:12,fontWeight:'800'}}>{t(`status.${item.status}`)}</Text>}/>
@@ -212,7 +225,7 @@ function ReportCard({item,base,token,admin=false,onSelect}) {
       onDetails={()=>{if(admin)onSelect?.(item);else{smooth();setExpanded(v=>!v);}}}/></View>;
 }
 function LoginScreen({api, online, onRetry, onLogin}) {
-  const {t}=usePrefs();
+  const {t,mode:themeMode}=usePrefs();
   const [mode,setMode]=useState('login'); const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [confirm,setConfirm]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [verifying,setVerifying]=useState(false);
   async function submit(verified){ setError('');
@@ -229,12 +242,12 @@ function LoginScreen({api, online, onRetry, onLogin}) {
   if(verifying) return <PhoneVerify api={api} initialPhone={phone}
     onCancel={()=>setVerifying(false)}
     onVerified={(p,token)=>{setPhone(p);setVerifying(false);submit({phone:p,token});}}/>;
-  return <ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:16}} keyboardShouldPersistTaps="handled">
+  return <LinearGradient colors={themeMode==='light'?gradients.lightBg:gradients.header} style={{flex:1}}><ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:16}} keyboardShouldPersistTaps="handled">
     <FadeIn style={{width:'100%',maxWidth:420}}><Panel style={{width:'100%',maxWidth:420,marginHorizontal:0}}><View style={{padding:18}}>
-      <Text style={[s.brand,{textAlign:'center',fontSize:30}]}>Ward<Text style={{color:C.peach}}>Net</Text></Text>
-      <Text style={[s.muted,{textAlign:'center',marginBottom:12}]}>{t('tagline')}</Text>
+      <Wordmark size={48}>wardnet</Wordmark>
+      <Text style={[s.mono,{textAlign:'center',marginTop:6,marginBottom:18}]}>{t('tagline')}</Text>
       <SlideIn key={mode} dir={mode==='login'?-1:1}>
-      <Text style={[s.title,{fontSize:16,textAlign:'center'}]}>{mode==='login'?t('login.signIn'):t('login.createTitle')}</Text>
+      <Text style={[s.title,{fontSize:20,textAlign:'center',marginBottom:8}]}>{mode==='login'?t('login.signIn'):t('login.createTitle')}</Text>
       <Field label={t('login.username')} value={name} setValue={setName} placeholder="username" />
       <Field label={t('login.password')} value={password} setValue={setPassword} placeholder="••••••••" secure/>
       {mode==='register' && <StrengthBar password={password}/>}
@@ -245,10 +258,10 @@ function LoginScreen({api, online, onRetry, onLogin}) {
       {online===false&&<FadeIn style={[s.row,{justifyContent:'center',marginTop:14}]}>
         <Ionicons name="cloud-offline-outline" size={15} color={C.muted}/>
         <Text style={[s.muted,{marginLeft:6}]}>{t('login.offline')} </Text>
-        <Pressable onPress={onRetry} hitSlop={8}><Text style={[s.strong,{color:C.peach,fontSize:12}]}>{t('login.retry')}</Text></Pressable>
+        <Pressable onPress={onRetry} hitSlop={8}><Text style={[s.strong,{color:C.accent,fontSize:12}]}>{t('login.retry')}</Text></Pressable>
       </FadeIn>}
     </View></Panel></FadeIn>
-  </ScrollView>;
+  </ScrollView></LinearGradient>;
 }
 function FeedScreen({api}) {
   const {t}=usePrefs();
@@ -261,7 +274,7 @@ function FeedScreen({api}) {
     catch(e){setError(e.message);}finally{setLoading(false);}},[api]);
   useEffect(()=>{load();},[load]);
   return <View style={s.feed}>
-    <ErrorMessage message={error}/>{loading?<ActivityIndicator color={C.peach} style={{marginTop:30}}/>:items.length?items.map((a,i)=><FadeIn key={a._kind+a.id} delay={stagger(i)}>{a._kind==='alert'?<AlertCard item={a}/>:<VerifiedReportCard item={a}/>}</FadeIn>)
+    <ErrorMessage message={error}/>{loading?<ActivityIndicator color={C.accent} style={{marginTop:30}}/>:items.length?items.map((a,i)=><FadeIn key={a._kind+a.id} delay={stagger(i)}>{a._kind==='alert'?<AlertCard item={a}/>:<VerifiedReportCard item={a}/>}</FadeIn>)
       :<Panel><Empty title={t('feed.empty')} subtitle={t('feed.emptySub')}/></Panel>}
     <Action outline title={t('feed.refresh')} style={{marginHorizontal:15,marginVertical:16}} onPress={load}/>
   </View>;
@@ -272,7 +285,7 @@ function MyReportsScreen({api,base,token}) {
   const load=useCallback(async()=>{setLoading(true);setError('');try{setItems(await api('/api/reports/me/'));}catch(e){setError(e.message);}finally{setLoading(false);}},[api]);
   useEffect(()=>{load();},[load]);
   return <View style={s.feed}><View style={{padding:16}}><Text style={s.title}>{t('mine.title')}</Text><Text style={s.muted}>{t('mine.note')}</Text></View>
-    <ErrorMessage message={error}/>{loading?<ActivityIndicator color={C.peach}/>:items.length?items.map((item,i)=><FadeIn key={item.id} delay={stagger(i)}><ReportCard item={item} base={base} token={token}/></FadeIn>)
+    <ErrorMessage message={error}/>{loading?<ActivityIndicator color={C.accent}/>:items.length?items.map((item,i)=><FadeIn key={item.id} delay={stagger(i)}><ReportCard item={item} base={base} token={token}/></FadeIn>)
       :<Panel><Empty title={t('mine.empty')} subtitle={t('mine.emptySub')}/></Panel>}
     <Action outline style={{marginHorizontal:15}} title={t('mine.refresh')} onPress={load}/>
   </View>;
@@ -292,8 +305,8 @@ function AdminScreen({api,base,token}) {
     catch(e){setError(e.message);}finally{setBusy(false);}}
   return <View style={s.feed}><View style={{padding:16}}><Text style={s.title}>Admin dashboard</Text><Text style={s.muted}>Review evidence independently before verifying. Only verified reports may be linked to alerts.</Text></View>
     <Panel><View style={s.panelContent}><Text style={s.strong}>Review queue</Text><Selector values={['PENDING','VERIFIED','REJECTED','ALL']} selected={filter} onSelect={v=>{setSelected(null);setFilter(v);}}/>
-      <Action outline title="Refresh queue" onPress={load}/><ErrorMessage message={error}/>{busy&&<ActivityIndicator color={C.peach}/>}</View></Panel>
-    {selected?<Panel><View style={s.panelContent}><Action outline title="← Back to queue" onPress={()=>setSelected(null)}/>
+      <Action outline title="Refresh queue" onPress={load}/><ErrorMessage message={error}/>{busy&&<ActivityIndicator color={C.accent}/>}</View></Panel>
+    {selected?<Panel><View style={s.panelContent}><Action outline title="Back to queue" onPress={()=>setSelected(null)}/>
       <ReportCard item={selected} base={base} token={token} admin onSelect={()=>{}}/>
       {selected.status==='PENDING' && <><Field label="Review reason (10+ characters)" value={reason} setValue={setReason} multiline placeholder="Describe your evidence check"/>
         <Action title="Verify report" disabled={busy} onPress={()=>decide('VERIFIED')}/><Action title="Reject report" danger disabled={busy} onPress={()=>decide('REJECTED')}/></>}</View></Panel>
@@ -314,7 +327,7 @@ function useThemeVeil(mode) {
   const [veil, setVeil] = useState(null);
   useLayoutEffect(() => {
     if (prev.current === mode) return;
-    setVeil(palettes[prev.current].ink);
+    setVeil(prev.current==='light'?gradients.lightBg[0]:colors.black);
     prev.current = mode;
     fade.setValue(0.92);
     Animated.timing(fade, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE })
@@ -328,6 +341,7 @@ const avatarKey = (u) => `avatar_${String(u?.id ?? u?.username ?? 'me').replace(
 function MainApp(){
   const {mode,t}=usePrefs();
   const veil=useThemeVeil(mode);
+  const light=mode==='light';
   const {width}=useWindowDimensions();const wide=width>=900;
   const [base,setBase]=useState(DEFAULT_API_URL);const [token,setToken]=useState(null);const [user,setUser]=useState(null);
   const [page,setPage]=useState('feed');const [booting,setBooting]=useState(true);
@@ -374,16 +388,17 @@ function MainApp(){
 
   // Desktop / wide-screen sidebar item
   function sideButton(route){const active=page===route.key;return <Pressable key={route.key} accessibilityRole="button" onPress={()=>setPage(route.key)}
-    style={{flexDirection:'row',alignItems:'center',padding:14,marginVertical:3,borderRadius:16,backgroundColor:active?C.red:'transparent'}}>
-    <Ionicons name={active?route.activeIcon:route.icon} size={22} color={active?C.onRed:C.muted}/>
-    <Text style={{fontSize:16,marginLeft:16,color:active?C.onRed:C.muted,fontWeight:active?'800':'500'}}>{route.label}</Text>
+    style={{flexDirection:'row',alignItems:'center',padding:14,marginVertical:3,borderRadius:radius.pill,backgroundColor:active?C.accentSoft:'transparent'}}>
+    <Ionicons name={active?route.activeIcon:route.icon} size={22} color={active?C.accent:C.muted}/>
+    <Text style={{fontSize:16,marginLeft:16,color:active?C.accent:C.muted,fontWeight:active?'800':'500'}}>{route.label}</Text>
   </Pressable>;}
 
-  return <SafeAreaView style={s.app} edges={['top','bottom']}>
-    <StatusBar barStyle={mode==='dark'?'light-content':'dark-content'} backgroundColor={C.bg}/>
+  return <SafeAreaView style={[s.app,light&&{backgroundColor:'transparent'}]} edges={['top','bottom']}>
+    <StatusBar barStyle={light?'dark-content':'light-content'} backgroundColor={light?gradients.lightBg[0]:colors.black}/>
+    {light&&<LinearGradient pointerEvents="none" colors={gradients.lightBg} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>}
     <Backdrop/>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-    {booting?<ActivityIndicator size="large" color={C.peach} style={{marginTop:80}}/>:!user?<LoginScreen api={api} online={online} onRetry={connect} onLogin={onLogin}/>:
+    {booting?<ActivityIndicator size="large" color={C.accent} style={{marginTop:80}}/>:!user?<LoginScreen api={api} online={online} onRetry={connect} onLogin={onLogin}/>:
       <View style={{flex:1,flexDirection:'row'}}>
         {wide&&<View style={{width:245,borderRightWidth:1,borderRightColor:C.line,backgroundColor:C.card,paddingHorizontal:13,paddingTop:28}}>
           <View style={[s.row,{marginHorizontal:12,marginBottom:30}]}>
@@ -408,4 +423,10 @@ function MainApp(){
     {veil}
   </SafeAreaView>;
 }
-export default function App(){return <SafeAreaProvider><PrefsProvider><MainApp/></PrefsProvider></SafeAreaProvider>;}
+export default function App(){
+  const [fontsLoaded,fontError]=useFonts({[fonts.body]:Inter_400Regular,[fonts.bodyBold]:Inter_600SemiBold,[fonts.heading]:Inter_800ExtraBold,[fonts.mono]:IBMPlexMono_400Regular});
+  const ready=fontsLoaded||!!fontError;
+  useEffect(()=>{if(ready)SplashScreen.hideAsync().catch(()=>{});},[ready]);
+  if(!ready)return null; // splash screen stays visible until the fonts are loaded
+  return <SafeAreaProvider><PrefsProvider><MainApp/></PrefsProvider></SafeAreaProvider>;
+}
