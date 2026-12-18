@@ -3,17 +3,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { NATIVE } from './motion';
-import { C, cardShadow, withAlpha } from './styles';
+import { C, getCardShadow, withAlpha } from './styles';
 import { colors, fonts, radius } from './theme';
 
 const PAD = 8;
+// Space the floating pill takes at the bottom (height 66 + margin), for content that must clear it
+export const TAB_BAR_HEIGHT = 84;
 
 /**
  * tabs: [{ key, label, icon, activeIcon, badge? }]
  *   badge: true shows a dot
  */
 export default function PillTabBar({ tabs, activeKey, onChange, bottom = 12 }) {
-  const [width, setWidth] = useState(0);
+  const [layouts, setLayouts] = useState({}); // key -> { x, w }, measured from the real tab items
   const index = Math.max(0, tabs.findIndex((t) => t.key === activeKey));
   const pos = useRef(new Animated.Value(index)).current;
 
@@ -21,25 +23,30 @@ export default function PillTabBar({ tabs, activeKey, onChange, bottom = 12 }) {
     Animated.spring(pos, { toValue: index, friction: 9, tension: 90, useNativeDriver: NATIVE }).start();
   }, [index, pos]);
 
-  const tabW = width ? (width - PAD * 2) / tabs.length : 0;
-  const last = Math.max(1, tabs.length - 1);
-  const translateX = pos.interpolate({ inputRange: [0, last], outputRange: [PAD, PAD + tabW * last] });
+  const ready = tabs.every((t) => layouts[t.key]);
+  const xs = tabs.map((t) => layouts[t.key]?.x ?? 0);
+  const ws = tabs.map((t) => layouts[t.key]?.w ?? 0);
+  const range = tabs.map((_, i) => i);
+  const single = tabs.length < 2;
+  const translateX = ready && !single ? pos.interpolate({ inputRange: range, outputRange: xs }) : xs[0] || 0;
+  const notchW = ws[0] || 0; // all tabs are flex:1, so they share one width
 
   return (
     <View pointerEvents="box-none" style={[styles.wrap, { bottom }]}>
-      <View style={[styles.bar, { backgroundColor: C.card, borderColor: C.line }, cardShadow]} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-        {width > 0 && (
-          <Animated.View pointerEvents="none" style={[styles.notch, { backgroundColor: withAlpha(colors.cyan, 0.14), borderColor: withAlpha(colors.cyan, 0.35) }, { width: tabW, transform: [{ translateX }] }]} />
+      <View style={[styles.bar, { backgroundColor: C.card, borderColor: C.line }, getCardShadow()]}>
+        {ready && (
+          <Animated.View pointerEvents="none" style={[styles.notch, { backgroundColor: withAlpha(C.accent, 0.14), borderColor: withAlpha(C.accent, 0.35) }, { width: notchW, transform: [{ translateX }] }]} />
         )}
         {tabs.map((tab) => (
-          <TabItem key={tab.key} tab={tab} active={tab.key === activeKey} onPress={() => onChange(tab.key)} />
+          <TabItem key={tab.key} tab={tab} active={tab.key === activeKey} onPress={() => onChange(tab.key)}
+            onLayout={(e) => { const { x, width } = e.nativeEvent.layout; setLayouts((p) => (p[tab.key]?.x === x && p[tab.key]?.w === width ? p : { ...p, [tab.key]: { x, w: width } })); }} />
         ))}
       </View>
     </View>
   );
 }
 
-function TabItem({ tab, active, onPress }) {
+function TabItem({ tab, active, onPress, onLayout }) {
   const anim = useRef(new Animated.Value(active ? 1 : 0)).current;
 
   useEffect(() => {
@@ -52,6 +59,7 @@ function TabItem({ tab, active, onPress }) {
   return (
     <Pressable
       onPress={onPress}
+      onLayout={onLayout}
       style={styles.item}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
@@ -95,6 +103,6 @@ const styles = StyleSheet.create({
   dot: { width: 4, height: 4, borderRadius: 2, marginTop: 3 },
   badge: {
     position: 'absolute', top: -1, right: -3, width: 9, height: 9, borderRadius: 5,
-    backgroundColor: colors.magenta, borderWidth: 1.5,
+    backgroundColor: C.heat.high, borderWidth: 1.5,
   },
 });

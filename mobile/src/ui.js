@@ -1,22 +1,18 @@
 // Small shared pieces of the brand look
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { colors, fonts, gradients } from './theme';
+import { colors, fonts } from './theme';
 import { C } from './styles';
 import { Text } from './text';
 
-/** Cyan gradient that fills its (overflow:hidden, rounded) parent: the primary-button background. */
-export function AccentFill() {
-  return <LinearGradient pointerEvents="none" colors={gradients.accent} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />;
-}
+/** Flat neon fill for the primary button (the button style supplies the background; kept as a no-op for call sites). */
+export function AccentFill() { return null; }
 
-/** Large lowercase title ending in a small magenta square dot, e.g. "wardnet." */
-export function Wordmark({ children, size = 44, style }) {
+/** Press Start 2P "WARDNET" wordmark in neon green (the only place the pixel font is used). */
+export function Wordmark({ children, size = 15, style }) {
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center' }, style]}>
-      <Text style={{ color: C.text, fontFamily: fonts.heading, fontSize: size, letterSpacing: -2, lineHeight: size * 1.1 }}>{String(children).toLowerCase()}</Text>
-      <View style={{ width: size * 0.16, height: size * 0.16, marginLeft: size * 0.05, marginBottom: size * 0.2, backgroundColor: colors.magenta }} />
+    <View style={[{ alignItems: 'center', justifyContent: 'center' }, style]}>
+      <Text style={{ color: C.accent, fontFamily: fonts.pixel, fontSize: size, letterSpacing: 1, lineHeight: size * 1.4 }}>{String(children).toUpperCase()}</Text>
     </View>
   );
 }

@@ -7,6 +7,7 @@ if __name__ == '__main__':
     from sqlalchemy import text
     with engine.begin() as conn:  # add columns introduced after the first release
         conn.execute(text('ALTER TABLE users ADD COLUMN IF NOT EXISTS phone VARCHAR(30)'))
+        conn.execute(text('ALTER TABLE reports ADD COLUMN IF NOT EXISTS heat INTEGER'))
         # email is no longer required or unique (people can own many emails); phone numbers are unique
         conn.execute(text('ALTER TABLE users ALTER COLUMN email DROP NOT NULL'))
         conn.execute(text('ALTER TABLE users DROP CONSTRAINT IF EXISTS users_email_key'))

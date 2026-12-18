@@ -1,6 +1,6 @@
 // WardNet styles — built from src/theme.ts (black / slate / cyan brand). Rebuilt when dark/light mode changes.
 import { Platform, StyleSheet } from 'react-native';
-import { colors, fonts, gradients, radius, shadow } from './theme';
+import { colors, fonts, lightColors, radius, shadow } from './theme';
 
 /** '#RRGGBB' + 0..1 -> 'rgba(r,g,b,a)' so tints always derive from the brand palette. */
 export const withAlpha = (hex, a) => {
@@ -21,27 +21,28 @@ export const TAB_BAR_SPACE = 104;
 /** Danger-level colour for a threat level / priority label (LOW, MEDIUM, HIGH, CRITICAL). */
 export const heatColor = (level) => {
   const l = String(level || '').toUpperCase();
-  if (l === 'LOW') return colors.heat.low;
-  if (l === 'MEDIUM') return colors.heat.medium;
-  return colors.heat.high; // HIGH, CRITICAL
+  if (l === 'LOW') return C.heat.low;
+  if (l === 'MEDIUM') return C.heat.medium;
+  return C.heat.high; // HIGH, CRITICAL
 };
 
-export const cardShadow = Platform.select({
-  web: { boxShadow: '0 10px 18px rgba(0,0,0,0.35)' },
-  default: shadow,
+// A fresh object per call (never mutated) so a frozen style object can't break theme switching.
+export const getCardShadow = () => Platform.select({
+  web: { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(10,26,17,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' },
+  default: themeMode === 'light' ? { ...shadow, shadowOpacity: 0.12 } : { ...shadow },
 });
 
 const PALETTES = {
   dark: {
-    bg: colors.black, card: colors.slate, line: colors.border, text: colors.white, muted: colors.textMuted,
-    inset: colors.black, accent: colors.cyan, link: colors.cyanLight,
+    bg: colors.bg, card: colors.surface, line: colors.line, text: colors.text, muted: colors.muted,
+    inset: colors.surface2, accent: colors.neon, link: colors.neon, heat: colors.heat,
   },
   light: {
-    bg: gradients.lightBg[0], card: colors.white,
-    line: withAlpha(colors.black, 0.1), text: colors.black, muted: withAlpha(colors.slate, 0.7),
-    inset: withAlpha(colors.cyan, 0.1), accent: colors.cyan, link: colors.cyan,
+    bg: lightColors.bg, card: lightColors.surface, line: lightColors.line, text: lightColors.text, muted: lightColors.muted,
+    inset: lightColors.surface2, accent: lightColors.neon, link: lightColors.neon, heat: lightColors.heat,
   },
 };
+export const bgFor = (mode) => PALETTES[mode].bg;
 
 // C and s are mutable objects: setThemeMode() refills them in place so every screen picks up the new colours.
 export const C = {};
@@ -51,27 +52,28 @@ export let themeMode = 'dark';
 function fillColors() {
   const p = PALETTES[themeMode];
   Object.assign(C, p, {
-    onAccent: colors.black,           // text/icons placed on a cyan fill
-    onMedia: colors.white,            // text/icons placed over photos, tiles and dark overlays
-    scrim: withAlpha(colors.black, 0.35),
-    scrimStrong: withAlpha(colors.black, 0.6),
-    danger: colors.heat.high,
-    dangerBg: withAlpha(colors.heat.high, 0.14),
-    ok: colors.heat.low,
-    warn: colors.heat.medium,
-    accentSoft: withAlpha(colors.cyan, 0.16),
-    magenta: colors.magenta,
-    heat: colors.heat,
+    onAccent: colors.ink,           // text/icons placed on a neon fill
+    onMedia: colors.text,            // text/icons placed over photos, tiles and dark overlays
+    scrim: withAlpha('#060A08', 0.35),
+    scrimStrong: withAlpha('#060A08', 0.6),
+    danger: p.heat.high,
+    dangerBg: withAlpha(p.heat.high, 0.14),
+    ok: p.heat.low,
+    warn: p.heat.medium,
+    accentSoft: withAlpha(p.accent, 0.16),
+    magenta: p.heat.high,
+    heat: p.heat,
   });
 }
 
 function build() {
   fillColors();
-  const mono = { fontFamily: fonts.mono, textTransform: 'uppercase', letterSpacing: 2 };
+  const cardShadow = getCardShadow();
+  const mono = { fontFamily: fonts.mono, textTransform: 'uppercase', letterSpacing: 1.5 };
   Object.assign(s, StyleSheet.create({
     app: { flex: 1, backgroundColor: C.bg },
-    // 470 = Instagram's post column width
-    feed: { width: '100%', maxWidth: 470, alignSelf: 'center', paddingBottom: 8 },
+    // 600 = X / Twitter timeline column width
+    feed: { width: '100%', maxWidth: 600, borderLeftWidth: 1, borderRightWidth: 1, borderColor: C.line, alignSelf: 'center', paddingBottom: 8 },
 
     // Rounded card post
     post: {
@@ -147,6 +149,7 @@ function build() {
 
     // Primary button: the cyan gradient is drawn by <AccentFill/> (src/ui.js) inside this pill
     button: {
+      backgroundColor: colors.neon,
       borderRadius: radius.pill,
       minHeight: 50,
       paddingVertical: 12,
@@ -157,17 +160,18 @@ function build() {
       marginTop: 10,
       overflow: 'hidden',
     },
-    buttonText: { color: C.onAccent, fontSize: 14, fontWeight: '800' },
+    buttonText: { color: C.onAccent, fontSize: 14, fontWeight: '800', fontFamily: fonts.heading },
     // Secondary button: transparent pill with a cyan outline
     outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.accent },
     outlineText: { color: C.accent },
 
     input: {
       color: C.text,
-      backgroundColor: C.card,
+      backgroundColor: C.inset,
       borderWidth: 1,
       borderColor: C.line,
-      borderRadius: radius.pill,
+      borderRadius: radius.md,
+      ...Platform.select({ web: { outlineStyle: 'none', transition: 'border-color 120ms, box-shadow 120ms' }, default: {} }),
       minHeight: 50,
       paddingHorizontal: 20,
       paddingVertical: 10,
@@ -179,6 +183,8 @@ function build() {
     warning: {
       color: C.danger,
       backgroundColor: C.dangerBg,
+      borderWidth: 1,
+      borderColor: C.danger,
       padding: 12,
       borderRadius: radius.md,
       marginHorizontal: 14,
@@ -188,7 +194,7 @@ function build() {
 
     chip: {
       borderRadius: radius.pill,
-      backgroundColor: C.card,
+      backgroundColor: C.inset,
       borderWidth: 1,
       borderColor: C.line,
       minHeight: 40,

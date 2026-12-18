@@ -1,4 +1,4 @@
-// Text and TextInput that follow the user's text-size setting and use the brand fonts (Inter / IBM Plex Mono)
+// Text and TextInput that follow the user's text-size setting and use the brand fonts (Space Grotesk / JetBrains Mono)
 import React, { createContext, forwardRef, useContext } from 'react';
 import { StyleSheet, Text as RNText, TextInput as RNTextInput } from 'react-native';
 import { usePrefs } from './prefs';
@@ -11,7 +11,7 @@ const InsideText = createContext(false);
 function brandFont(flat) {
   if (flat.fontFamily) return { fontWeight: 'normal' }; // explicit family (e.g. mono) wins
   const w = flat.fontWeight === 'bold' ? 700 : parseInt(flat.fontWeight, 10) || 400;
-  const fontFamily = w >= 800 ? fonts.heading : w >= 600 ? fonts.bodyBold : fonts.body;
+  const fontFamily = w >= 700 ? fonts.heading : w >= 500 ? fonts.bodyBold : fonts.body;
   return { fontFamily, fontWeight: 'normal' };
 }
 

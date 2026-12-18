@@ -6,16 +6,17 @@
     "version": "1.1.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#05080B",
-    "splash": {"backgroundColor": "#05080B"},
-    "androidStatusBar": {"barStyle": "light-content", "backgroundColor": "#05080B"},
+    "backgroundColor": "#060A08",
+    "splash": {"backgroundColor": "#060A08"},
+    "androidStatusBar": {"barStyle": "light-content", "backgroundColor": "#060A08"},
     "web": {"name": "WardNet"},
     "android": {"package": "com.wardnet.testing"},
     "plugins": [
+      "./plugins/withQueryAllPackages",
       ["expo-image-picker", {"photosPermission": "WardNet needs access to the screenshots you select as evidence."}],
       "expo-secure-store",
       "expo-font",
-      ["expo-splash-screen", {"backgroundColor": "#05080B"}]
+      ["expo-splash-screen", {"backgroundColor": "#060A08"}]
     ]
   }
 }

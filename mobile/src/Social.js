@@ -6,7 +6,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { C, s } from './styles';
+import { C, s, withAlpha } from './styles';
 import { AccentFill } from './ui';
 import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
@@ -73,42 +73,45 @@ function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved })
   });
   const share = () => Share.share({ message: `${official ? post.alert.title + '\n' : ''}${post.body}\n— ${post.author.username} (WardNet)` }).catch(() => {});
   const long = post.body.length > 280 && !expanded;
-  return <View style={[{ borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 14, paddingVertical: 12 },
-    official && { backgroundColor: C.accentSoft, borderLeftWidth: 4, borderLeftColor: C.accent }]}>
-    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-        <UserAvatar name={post.author.username} official={official} />
-        <View style={{ marginLeft: 10, flex: 1 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text style={[s.strong, { flexShrink: 1 }]} numberOfLines={1}>{post.author.username}</Text>
-            {official && <Chip text={t('soc.official')} />}
-            {official && <Chip filled={false} text={post.alert.threat_level} />}
-          </View>
-          <Text style={s.small}>{timeAgo(post.created_at, t)}</Text>
-        </View>
-      </Pressable>
-      {post.can_delete && <Pressable onPress={remove} hitSlop={10} accessibilityLabel={t('soc.delete')}><Ionicons name="trash-outline" size={19} color={C.muted} /></Pressable>}
-    </View>
+  // X / Twitter layout: avatar on the left, content column on the right, evenly spaced action row, whole post opens the thread.
+  const action = (icon, count, color, onPress, label, extra) => <ScalePress onPress={onPress} scaleTo={0.85} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', minWidth: 56 }}>
+    <Ionicons name={icon} size={19} color={color} />
+    {count != null && <Text style={{ marginLeft: 6, color, fontSize: 13 }}>{count > 0 ? count : ''}</Text>}
+  </ScalePress>;
+  return <Pressable onPress={() => onOpenComments(post)} accessibilityRole="button"
+    style={({ hovered }) => [{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 16, paddingVertical: 12 },
+      hovered && { backgroundColor: withAlpha(C.text, 0.03) },
+      official && { backgroundColor: C.accentSoft, borderLeftWidth: 3, borderLeftColor: C.accent }]}>
+    <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} hitSlop={4}>
+      <UserAvatar name={post.author.username} official={official} />
+    </Pressable>
+    <View style={{ flex: 1, marginLeft: 12, minWidth: 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[s.strong, { flexShrink: 1, fontSize: 15 }]} numberOfLines={1}>{post.author.username}</Text>
+          {official && <Ionicons name="shield-checkmark" size={15} color={C.accent} style={{ marginLeft: 4 }} />}
+          <Text style={{ color: C.muted, fontSize: 14, marginLeft: 6, flexShrink: 1 }} numberOfLines={1}>@{post.author.username}</Text>
+        </Pressable>
+        <Text style={{ color: C.muted, fontSize: 14 }}> · {timeAgo(post.created_at, t)}</Text>
+        {official && <Chip text={post.alert.threat_level} filled={false} />}
+        <View style={{ flex: 1 }} />
+        {post.can_delete && <Pressable onPress={remove} hitSlop={10} accessibilityLabel={t('soc.delete')}><Ionicons name="trash-outline" size={17} color={C.muted} /></Pressable>}
+      </View>
 
-    {official && <View style={{ marginTop: 10 }}>
-      <Text style={{ color: C.text, fontSize: 17, fontWeight: '700' }}>{post.alert.title}</Text>
-      <Text style={[s.small, { marginTop: 3 }]}>{post.alert.platform ? t(`platform.${post.alert.platform}`) : ''} · {post.alert.target}</Text>
-    </View>}
-    <Text style={[s.text, { marginTop: official ? 6 : 10, lineHeight: 21 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>
-    {long && <Pressable onPress={() => setExpanded(true)}><Text style={[s.muted, { marginTop: 2 }]}>{t('feed.more')}</Text></Pressable>}
+      {official && <View style={{ marginTop: 4 }}>
+        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{post.alert.title}</Text>
+        <Text style={[s.small, { marginTop: 3 }]}>{post.alert.platform ? t(`platform.${post.alert.platform}`) : ''} · {post.alert.target}</Text>
+      </View>}
+      <Text style={[s.text, { marginTop: official ? 6 : 2, fontSize: 15, lineHeight: 21 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>
+      {long && <Pressable onPress={() => setExpanded(true)}><Text style={{ color: C.accent, marginTop: 2 }}>{t('feed.more')}</Text></Pressable>}
 
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 12 }}>
-      <ScalePress onPress={toggleLike} scaleTo={0.8} accessibilityLabel={t('soc.like')} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 22 }}>
-        <Ionicons name={post.liked_by_me ? 'heart' : 'heart-outline'} size={24} color={post.liked_by_me ? C.danger : C.text} />
-        <Text style={{ marginLeft: 6, color: C.muted }}>{post.likes_count}</Text>
-      </ScalePress>
-      <Pressable onPress={() => onOpenComments(post)} accessibilityLabel={t('soc.comments')} style={{ flexDirection: 'row', alignItems: 'center', marginRight: 22 }}>
-        <Ionicons name="chatbubble-outline" size={22} color={C.text} />
-        <Text style={{ marginLeft: 6, color: C.muted }}>{post.comments_count}</Text>
-      </Pressable>
-      <Pressable onPress={share} accessibilityLabel={t('feed.share')}><Ionicons name="paper-plane-outline" size={22} color={C.text} /></Pressable>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, maxWidth: 380 }}>
+        {action('chatbubble-outline', post.comments_count, C.muted, () => onOpenComments(post), t('soc.comments'))}
+        {action(post.liked_by_me ? 'heart' : 'heart-outline', post.likes_count, post.liked_by_me ? C.danger : C.muted, toggleLike, t('soc.like'))}
+        {action('share-outline', null, C.muted, share, t('feed.share'))}
+      </View>
     </View>
-  </View>;
+  </Pressable>;
 }
 
 // ---------- composer ----------
@@ -123,17 +126,16 @@ function Composer({ api, user, onPosted }) {
     try { const post = await api('/api/posts/', { method: 'POST', body: { body: text.trim() } }); setText(''); setOpen(false); onPosted(post); }
     catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  if (!open) return <Pressable onPress={() => setOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
+  if (!open) return <Pressable onPress={() => setOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
     <UserAvatar name={user.username} />
-    <View style={{ flex: 1, marginLeft: 10, paddingVertical: 11, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: C.line }}>
-      <Text style={{ color: C.muted }}>{t('soc.compose')}</Text>
-    </View>
+    <Text style={{ flex: 1, marginLeft: 12, color: C.muted, fontSize: 18 }}>{t('soc.compose')}</Text>
+    <View style={{ paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: C.accent, opacity: 0.5 }}><Text style={{ color: C.onAccent, fontWeight: '700' }}>{t('soc.post')}</Text></View>
   </Pressable>;
-  return <View style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
+  return <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
     <View style={{ flexDirection: 'row' }}>
       <UserAvatar name={user.username} />
       <TextInput value={text} onChangeText={setText} multiline autoFocus maxLength={2000} placeholder={t('soc.compose')} placeholderTextColor={C.muted}
-        style={{ flex: 1, marginLeft: 10, color: C.text, minHeight: 80, textAlignVertical: 'top', fontSize: 16 }} />
+        style={{ flex: 1, marginLeft: 12, color: C.text, minHeight: 80, textAlignVertical: 'top', fontSize: 18 }} />
     </View>
     {!!error && <Text style={s.warning}>{error}</Text>}
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>

@@ -1,4 +1,4 @@
-// Instagram-Explore style search: mosaic grid of verified reports/alerts that open in a vertical "reels" viewer
+// Instagram-Explore style search: mosaic grid of verified reports/alerts that open in a scrolling post view
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator, Animated, Easing, FlatList, Modal, Pressable, ScrollView, Share, View,
@@ -6,6 +6,8 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, heatColor, mix, s, withAlpha } from './styles';
+import HeatBar from './HeatBar';
+import { PhotoCarousel, PrivatePhoto } from './Photos';
 import { colors } from './theme';
 import { FadeIn, NATIVE, ScalePress } from './motion';
 import { Text, TextInput } from './text';
@@ -17,8 +19,8 @@ const PLATFORM_ICON = {
   telegram: 'paper-plane', whatsapp: 'logo-whatsapp', instagram: 'logo-instagram',
   facebook: 'logo-facebook', website: 'globe-outline', other: 'alert-circle',
 };
-const TONES = [colors.slate, mix(colors.slate, colors.cyan, 0.15), mix(colors.slate, colors.cyan, 0.3), mix(colors.black, colors.cyan, 0.2),
-  mix(colors.black, colors.slate, 0.5), mix(colors.slate, colors.cyanLight, 0.2), colors.black];
+const TONES = [colors.surface, mix(colors.surface, colors.neon, 0.15), mix(colors.surface, colors.neon, 0.3), mix(colors.bg, colors.neon, 0.2),
+  mix(colors.bg, colors.surface, 0.5), mix(colors.surface, colors.neon, 0.2), colors.bg];
 
 const toneFor = (item) => TONES[(item.id * 7 + item.platform.length) % TONES.length];
 const iconFor = (item) => PLATFORM_ICON[item.platform] || PLATFORM_ICON.other;
@@ -32,12 +34,12 @@ function normalize(alerts, reports) {
   }));
   const r = reports.map((x) => ({
     key: `r${x.id}`, kind: 'report', id: x.id, platform: (x.platform || 'other').toLowerCase(),
-    title: x.scam_type, target: x.target, description: x.description, created_at: x.created_at,
+    title: x.scam_type, target: x.target, description: x.description, heat: x.heat, photos: x.screenshots || [], created_at: x.created_at,
   }));
   return [...a, ...r].sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
 }
 
-export default function ExploreScreen({ api }) {
+export default function ExploreScreen({ api, base, token, onOpenPosts }) {
   const { t } = usePrefs();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,6 @@ export default function ExploreScreen({ api }) {
   const [query, setQuery] = useState('');
   const [platform, setPlatform] = useState('all');
   const [width, setWidth] = useState(0);
-  const [open, setOpen] = useState(null); // index into `filtered`
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
@@ -101,187 +102,134 @@ export default function ExploreScreen({ api }) {
             <Text style={[s.strong, { marginTop: 10 }]}>{t('explore.empty')}</Text>
             <Text style={[s.muted, { textAlign: 'center', marginTop: 6 }]}>{t('explore.emptySub')}</Text>
           </FadeIn>
-        ) : width > 0 && <Mosaic items={filtered} width={width} onOpen={setOpen} />}
+        ) : width > 0 && <Mosaic items={filtered} width={width} base={base} token={token} onOpen={(i) => onOpenPosts?.(filtered, i)} />}
 
-      {open != null && <ReelViewer items={filtered} start={open} onClose={() => setOpen(null)} />}
     </View>
   );
 }
 
-/** Instagram explore layout: blocks of 5 = one tall "reel" tile + a 2x2 grid, alternating sides. */
-function Mosaic({ items, width, onOpen }) {
+/** Uniform 3-column grid: every report is the same square tile. */
+function Mosaic({ items, width, base, token, onOpen }) {
   const tile = Math.floor((width - GAP * 2) / 3);
-  const tall = tile * 2 + GAP;
-  const blocks = [];
-  for (let i = 0; i < items.length; i += 5) blocks.push(items.slice(i, i + 5));
-
-  return blocks.map((block, b) => {
-    const base = b * 5;
-    if (block.length < 5) {
-      return (
-        <View key={b} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP, marginBottom: GAP }}>
-          {block.map((it, j) => <Tile key={it.key} item={it} w={tile} h={tile} index={base + j} onPress={() => onOpen(base + j)} />)}
-        </View>
-      );
-    }
-    const reel = <Tile key={block[0].key} item={block[0]} w={tile} h={tall} reel index={base} onPress={() => onOpen(base)} />;
-    const grid = (
-      <View key="grid" style={{ width: tall, flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
-        {block.slice(1).map((it, j) => (
-          <Tile key={it.key} item={it} w={tile} h={tile} index={base + j + 1} onPress={() => onOpen(base + j + 1)} />
-        ))}
-      </View>
-    );
-    return (
-      <View key={b} style={{ flexDirection: 'row', gap: GAP, marginBottom: GAP }}>
-        {b % 2 === 0 ? [grid, reel] : [reel, grid]}
-      </View>
-    );
-  });
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }}>
+      {items.map((it, i) => <Tile key={it.key} item={it} w={tile} h={tile} base={base} token={token} index={i} onPress={() => onOpen(i)} />)}
+    </View>
+  );
 }
 
-function Tile({ item, w, h, reel = false, index, onPress }) {
+function Tile({ item, w, h, base, token, index, onPress }) {
+  const reel = false;
+  const photo = item.photos?.[0];
   return (
     <FadeIn delay={Math.min(index, 14) * 35} from={10}>
       <ScalePress onPress={onPress} scaleTo={0.94} accessibilityLabel={`${item.title}, ${item.target}`}
         style={{ width: w, height: h, backgroundColor: toneFor(item), overflow: 'hidden' }}>
-        <Ionicons name={iconFor(item)} size={reel ? 110 : 64} color={withAlpha(colors.white, 0.12)}
-          style={{ position: 'absolute', right: -14, top: reel ? h * 0.22 : 6 }} />
+        {photo
+          ? <View style={{ position: 'absolute', top: 0, left: 0 }}><PrivatePhoto base={base} token={token} url={photo.url} size={w} /></View>
+          : <Ionicons name={iconFor(item)} size={64} color={withAlpha(colors.text, 0.12)} style={{ position: 'absolute', right: -14, top: 6 }} />}
         <View style={{ position: 'absolute', top: 7, right: 7 }}>
-          <Ionicons name={reel ? 'play' : item.kind === 'alert' ? 'warning' : 'shield-checkmark'} size={15} color={colors.white} />
+          <Ionicons name={reel ? 'play' : item.kind === 'alert' ? 'warning' : 'shield-checkmark'} size={15} color={colors.text} />
         </View>
         {item.kind === 'alert' && !!item.level && (
           <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: heatColor(item.level), borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ color: colors.black, fontSize: 9, fontWeight: '800' }}>{item.level}</Text>
+            <Text style={{ color: colors.bg, fontSize: 9, fontWeight: '800' }}>{item.level}</Text>
           </View>
         )}
+        {item.kind === 'report' && !!item.heat && (
+          <View style={{ position: 'absolute', top: 7, left: 7 }}><HeatBar heat={item.heat} flameOnly /></View>
+        )}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 7, backgroundColor: C.scrim }}>
-          <Text numberOfLines={reel ? 3 : 2} style={{ color: colors.white, fontWeight: '800', fontSize: reel ? 14 : 11.5 }}>{item.title}</Text>
-          <Text numberOfLines={1} style={{ color: C.accent, fontSize: 10, marginTop: 2 }}>{item.target}</Text>
+          <Text numberOfLines={reel ? 3 : 2} style={{ color: colors.text, fontWeight: '800', fontSize: reel ? 14 : 11.5 }}>{item.title}</Text>
+          <Text numberOfLines={1} style={{ color: colors.neon, fontSize: 10, marginTop: 2 }}>{item.target}</Text>
         </View>
       </ScalePress>
     </FadeIn>
   );
 }
 
-/** Full-screen vertical pager, one report per page, like Instagram reels. */
-function ReelViewer({ items, start, onClose }) {
+/** Instagram-style post view: a normal free-scrolling feed that opens at the tapped post.
+ *  Rendered by App inside the content area (not a Modal) so the bottom tab bar stays on screen. */
+export function PostViewer({ items, start, base, token, onClose, bottomSpace = 0 }) {
   const { t } = usePrefs();
-  const insets = useSafeAreaInsets();
-  const [height, setHeight] = useState(0);
-  const [active, setActive] = useState(start);
-  const viewConfig = useRef({ itemVisiblePercentThreshold: 60 }).current;
-  const onViewable = useRef(({ viewableItems }) => {
-    if (viewableItems[0]?.index != null) setActive(viewableItems[0].index);
-  }).current;
+  const scroller = useRef(null);
+  const jumped = useRef(false);
+
+  const onItemLayout = (index) => (e) => {
+    if (index === start && !jumped.current) {
+      jumped.current = true;
+      const y = e.nativeEvent.layout.y;
+      requestAnimationFrame(() => scroller.current?.scrollTo({ y, animated: false }));
+    }
+  };
 
   return (
-    <Modal visible animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: colors.black }} onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
-        {height > 0 && (
-          <FlatList
-            data={items}
-            keyExtractor={(it) => it.key}
-            pagingEnabled
-            snapToInterval={height}
-            decelerationRate="fast"
-            showsVerticalScrollIndicator={false}
-            initialScrollIndex={start}
-            getItemLayout={(_, i) => ({ length: height, offset: height * i, index: i })}
-            onViewableItemsChanged={onViewable}
-            viewabilityConfig={viewConfig}
-            windowSize={3}
-            renderItem={({ item, index }) => (
-              <Reel item={item} height={height} active={index === active} insets={insets} />
-            )}
-          />
-        )}
-        <View style={{ position: 'absolute', top: insets.top + 8, left: 8, right: 16, flexDirection: 'row', alignItems: 'center' }}>
-          <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ padding: 6 }}>
-            <Ionicons name="chevron-back" size={26} color={colors.white} />
-          </Pressable>
-          <Text style={{ color: colors.white, fontSize: 20, fontWeight: '800', marginLeft: 4 }}>{t('explore.reels')}</Text>
-          <View style={{ flex: 1 }} />
-          <Text style={{ color: withAlpha(colors.white, 0.7), fontSize: 12, fontWeight: '700' }}>{active + 1} / {items.length}</Text>
-        </View>
-      </View>
-    </Modal>
-  );
-}
-
-function Reel({ item, height, active, insets }) {
-  const { t } = usePrefs();
-  const [expanded, setExpanded] = useState(false);
-  const enter = useRef(new Animated.Value(active ? 1 : 0)).current;
-  const pulse = useRef(new Animated.Value(0)).current;
-
-  useEffect(() => {
-    if (!active) { enter.setValue(0); return undefined; }
-    Animated.timing(enter, { toValue: 1, duration: 480, easing: Easing.out(Easing.cubic), useNativeDriver: NATIVE }).start();
-    const loop = Animated.loop(Animated.sequence([
-      Animated.timing(pulse, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-      Animated.timing(pulse, { toValue: 0, duration: 1400, easing: Easing.inOut(Easing.sin), useNativeDriver: NATIVE }),
-    ]));
-    loop.start();
-    return () => loop.stop();
-  }, [active, enter, pulse]);
-
-  const share = () => Share.share({
-    message: `WardNet ${item.kind === 'alert' ? 'verified alert' : 'verified report'}: ${item.title}\n${item.target}\n\n${item.description}`,
-  }).catch(() => {});
-
-  const iconScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.08] });
-  const slide = enter.interpolate({ inputRange: [0, 1], outputRange: [30, 0] });
-
-  return (
-    <View style={{ height, backgroundColor: toneFor(item), overflow: 'hidden' }}>
-      <Animated.View style={{ position: 'absolute', top: height * 0.18, alignSelf: 'center', transform: [{ scale: iconScale }] }}>
-        <Ionicons name={iconFor(item)} size={190} color={withAlpha(colors.white, 0.10)} />
-      </Animated.View>
-      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: height * 0.55, backgroundColor: C.scrim }} />
-
-      <Animated.View style={{ position: 'absolute', right: 12, bottom: insets.bottom + 40, alignItems: 'center', opacity: enter }}>
-        <ReelAction icon="paper-plane-outline" label={t('explore.share')} onPress={share} />
-        <ReelAction icon={expanded ? 'contract-outline' : 'expand-outline'} label={expanded ? t('explore.less') : t('explore.more')} onPress={() => setExpanded((v) => !v)} />
-        {item.kind === 'alert' && <ReelAction icon="people-outline" label={String(item.count ?? 0)} />}
-      </Animated.View>
-
-      <Animated.View style={{
-        position: 'absolute', left: 16, right: 76, bottom: insets.bottom + 34,
-        opacity: enter, transform: [{ translateY: slide }],
-      }}>
-        <View style={[s.row, { marginBottom: 10 }]}>
-          <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, backgroundColor: C.scrim, alignItems: 'center', justifyContent: 'center', marginRight: 9 }}>
-            <Ionicons name={iconFor(item)} size={16} color={colors.white} />
-          </View>
-          <Text style={{ color: colors.white, fontWeight: '800', fontSize: 14 }}>
-            {item.kind === 'alert' ? 'wardnet.security' : 'verified.report'}
-          </Text>
-          <View style={{ marginLeft: 8, borderWidth: 1, borderColor: withAlpha(colors.white, 0.7), borderRadius: 6, paddingHorizontal: 6, paddingVertical: 1 }}>
-            <Text style={{ color: colors.white, fontSize: 10, fontWeight: '800' }}>{item.kind === 'alert' ? item.level || 'ALERT' : t('explore.verified')}</Text>
-          </View>
-        </View>
-        <Text style={{ color: colors.white, fontSize: 24, fontWeight: '800', marginBottom: 4 }} numberOfLines={3}>{item.title}</Text>
-        <Text style={{ color: C.accent, fontSize: 15, fontWeight: '700', marginBottom: 8 }} numberOfLines={1}>{item.target}</Text>
-        <Pressable onPress={() => setExpanded((v) => !v)}>
-          <Text style={{ color: withAlpha(colors.white, 0.92), fontSize: 14, lineHeight: 20 }} numberOfLines={expanded ? 14 : 3}>
-            {item.description}
-          </Text>
+    <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: C.bg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+        <Pressable onPress={onClose} hitSlop={10} accessibilityLabel="Close" style={{ padding: 6 }}>
+          <Ionicons name="chevron-back" size={26} color={C.text} />
         </Pressable>
-        <Text style={{ color: withAlpha(colors.white, 0.6), fontSize: 11, marginTop: 8, letterSpacing: 0.4 }}>
-          {t(`platform.${item.platform}`)} · {dateOf(item)}
-        </Text>
-      </Animated.View>
+        <Text style={{ color: C.text, fontSize: 18, fontWeight: '800', marginLeft: 4 }}>{t('explore.reels')}</Text>
+      </View>
+      <ScrollView ref={scroller} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomSpace + 16 }}>
+        {items.map((item, i) => (
+          <View key={item.key} onLayout={onItemLayout(i)}><PostCard item={item} base={base} token={token} /></View>
+        ))}
+      </ScrollView>
     </View>
   );
 }
 
-function ReelAction({ icon, label, onPress }) {
+function PostCard({ item, base, token }) {
+  const { t } = usePrefs();
+  const [expanded, setExpanded] = useState(false);
+  const isAlert = item.kind === 'alert';
+  const share = () => Share.share({
+    message: `WardNet ${isAlert ? 'verified alert' : 'verified report'}: ${item.title}\n${item.target}\n\n${item.description}`,
+  }).catch(() => {});
   return (
-    <ScalePress onPress={onPress} disabled={!onPress} scaleTo={0.8} style={{ alignItems: 'center', marginBottom: 18 }}>
-      <Ionicons name={icon} size={28} color={colors.white} />
-      <Text style={{ color: colors.white, fontSize: 11, fontWeight: '700', marginTop: 3 }}>{label}</Text>
-    </ScalePress>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10 }}>
+        <View style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.accent, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+          <Ionicons name={iconFor(item)} size={16} color={C.text} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{isAlert ? 'wardnet.security' : 'verified.report'}</Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>{t(`platform.${item.platform}`)} · {dateOf(item)}</Text>
+        </View>
+        {isAlert && !!item.level && (
+          <View style={{ backgroundColor: heatColor(item.level), borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
+            <Text style={{ color: colors.bg, fontSize: 10, fontWeight: '800' }}>{item.level}</Text>
+          </View>
+        )}
+      </View>
+      {item.photos?.length ? <PhotoCarousel photos={item.photos} base={base} token={token} /> : (
+      <View style={{ width: '100%', aspectRatio: 1, backgroundColor: toneFor(item), overflow: 'hidden', justifyContent: 'flex-end' }}>
+        <Ionicons name={iconFor(item)} size={200} color={withAlpha(colors.text, 0.10)} style={{ position: 'absolute', right: -30, top: 20 }} />
+        <View style={{ padding: 16, backgroundColor: C.scrim }}>
+          <Text style={{ color: colors.text, fontSize: 22, fontWeight: '800' }} numberOfLines={3}>{item.title}</Text>
+          <Text style={{ color: C.accent, fontSize: 14, fontWeight: '700', marginTop: 4 }} numberOfLines={1}>{item.target}</Text>
+        </View>
+      </View>
+      )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10 }}>
+        <Pressable onPress={share} hitSlop={8} accessibilityLabel={t('explore.share')} style={{ marginRight: 16 }}>
+          <Ionicons name="paper-plane-outline" size={25} color={C.text} />
+        </Pressable>
+        <Pressable onPress={() => setExpanded((v) => !v)} hitSlop={8} accessibilityLabel={expanded ? t('explore.less') : t('explore.more')}>
+          <Ionicons name={expanded ? 'chevron-up-circle-outline' : 'information-circle-outline'} size={26} color={C.text} />
+        </Pressable>
+        <View style={{ flex: 1 }} />
+        {isAlert && <><Ionicons name="people-outline" size={15} color={C.muted} /><Text style={{ color: C.muted, fontSize: 12, marginLeft: 5 }}>{item.count ?? 0}</Text></>}
+      </View>
+      {!isAlert && !!item.heat && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}><HeatBar heat={item.heat} /></View>}
+      <Pressable onPress={() => setExpanded((v) => !v)} style={{ paddingHorizontal: 14, paddingTop: 8 }}>
+        <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }} numberOfLines={expanded ? undefined : 3}>
+          <Text style={{ fontWeight: '800' }}>{item.target}  </Text>{item.description}
+        </Text>
+        {!expanded && <Text style={{ color: C.muted, fontSize: 13, marginTop: 2 }}>{t('explore.more')}</Text>}
+      </Pressable>
+    </View>
   );
 }
 

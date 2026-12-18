@@ -296,6 +296,7 @@ def report_dict(
         "scam_type": report.scam_type,
         "description": report.description,
         "status": report.status,
+        "heat": report.heat,
         "created_at": (
             report.created_at.isoformat()
         ),
@@ -721,6 +722,7 @@ def review_report(
         )
 
     report.status = data.status
+    report.heat = data.heat if data.status == "VERIFIED" else None
     report.admin_note = data.reason.strip()
     report.reviewed_by = admin.id
     report.reviewed_at = utcnow()
@@ -1049,19 +1051,21 @@ def audit_events(
 @app.get("/api/feed/")
 def public_feed(
     limit: int = Query(50, ge=1, le=100),
+    user: User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     # Only administrator-verified reports
     reports = db.scalars(
         select(Report)
+        .options(selectinload(Report.evidence))
         .where(Report.status == "VERIFIED")
         .order_by(Report.created_at.desc())
         .limit(limit)
     ).all()
 
-    # Public fields only.
-    # Do not expose reporter identities,
-    # private notes, or evidence screenshots.
+    # Do not expose reporter identities or private notes.
+    # Screenshots of VERIFIED reports are shown to signed-in users only,
+    # through the login-protected endpoint below.
     return [
         {
             "id": report.id,
@@ -1071,7 +1075,48 @@ def public_feed(
             "scam_type": report.scam_type,
             "description": report.description,
             "status": "VERIFIED",
+            "heat": report.heat,
             "created_at": report.created_at.isoformat(),
+            "screenshots": [
+                {
+                    "id": evidence.id,
+                    "url": f"/api/feed/{report.id}/evidence/{evidence.id}/",
+                }
+                for evidence in report.evidence
+            ],
         }
         for report in reports
     ]
+
+
+@app.get("/api/feed/{report_id}/evidence/{evidence_id}/")
+def feed_evidence(
+    report_id: int,
+    evidence_id: int,
+    user: User = Depends(current_user),
+    db: Session = Depends(get_db),
+):
+    report = db.get(Report, report_id)
+    evidence = db.get(Evidence, evidence_id)
+
+    if (
+        not report
+        or report.status != "VERIFIED"
+        or not evidence
+        or evidence.report_id != report.id
+    ):
+        raise HTTPException(status_code=404, detail="Evidence not found")
+
+    path = folder() / evidence.storage_key
+
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Evidence file missing")
+
+    return FileResponse(
+        path,
+        media_type=evidence.mime_type,
+        headers={
+            "Cache-Control": "private, max-age=300",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

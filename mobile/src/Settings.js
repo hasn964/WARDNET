@@ -179,8 +179,8 @@ function ThemeSwitch({ on, onToggle }) {
   return (
     <Pressable onPress={onToggle} accessibilityRole="switch" accessibilityState={{ checked: on }} hitSlop={8}>
       <Animated.View style={{ width: 56, height: 32, borderRadius: 16, backgroundColor: bg, justifyContent: 'center' }}>
-        <Animated.View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.white, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate: spin }] }}>
-          <Ionicons name={on ? 'moon' : 'sunny'} size={15} color={on ? colors.black : colors.heat.medium} />
+        <Animated.View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.text, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate: spin }] }}>
+          <Ionicons name={on ? 'moon' : 'sunny'} size={15} color={on ? colors.bg : C.heat.medium} />
         </Animated.View>
       </Animated.View>
     </Pressable>
@@ -272,7 +272,7 @@ function SizeSlider({ value, onChange, onDone }) {
         ))}
         {w > 0 && (
           <Animated.View pointerEvents="none" style={{
-            position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: colors.white,
+            position: 'absolute', width: 24, height: 24, borderRadius: 12, backgroundColor: colors.text,
             borderWidth: 3, borderColor: C.accent, transform: [{ translateX: knobX }],
             ...Platform.select({ web: { boxShadow: '0 2px 6px ' + C.scrim }, default: { elevation: 4 } }),
           }} />

@@ -1,32 +1,39 @@
+// WardNet "Cyber Green" theme — the single source of truth for colours, radius, spacing and fonts.
+// (Web mirror of these tokens lives in index.html / LoginBackdrop as CSS variables.)
 export const colors = {
-  black: '#05080B',   // base: main dark background
-  slate: '#0E1A24',   // depth: cards, inputs, tab bar
-  cyan: '#00B4F0',    // accent: buttons, active icons, links, highlights
-  white: '#FFFFFF',   // text + light surfaces
-  cyanLight: '#4DD2FF',
-  textMuted: '#8FA3B3',
-  border: 'rgba(255,255,255,0.08)',
-  magenta: '#B0006E', // tiny punctuation accent only (dot, badge), never large areas
-  // semantic danger levels for scam reports (keep readable on dark)
-  heat: { low: '#2EE6A6', medium: '#FFC24D', high: '#FF5D5D' },
+  bg: '#060A08',          // app background
+  surface: '#0D1411',     // cards, navbar, sidebar
+  surface2: '#131E19',    // inputs, chips, table rows
+  line: '#1F3028',        // borders, dividers
+  neon: '#19E27A',        // brand, primary buttons, links, active state
+  neonPressed: '#0F9F57',
+  ink: '#04110A',         // text on neon buttons
+  text: '#E6F5EC',
+  muted: '#8AA596',       // secondary text
+  // severity (heat-high also = errors / danger)
+  heat: { low: '#F5D547', medium: '#FF9F43', high: '#FF5A5F' },
 };
 
-export const gradients = {
-  brand: ['#05080B', '#0E1A24', '#00B4F0', '#FFFFFF'],
-  header: ['#0E1A24', '#05080B'],
-  accent: ['#4DD2FF', '#00B4F0', '#0090C8'],
-  lightBg: ['#F4FAFF', '#BDE6FA', '#7FD3F7'],
+// Light variant of the same palette (used when the user switches to light mode)
+export const lightColors = {
+  bg: '#F1F7F3', surface: '#FFFFFF', surface2: '#E7F0EA', line: '#CBDDD2',
+  neon: '#0B8A4A',        // darker green so links/outlines keep contrast on white
+  text: '#0A1A11', muted: '#4A6355',
+  // severity colours darkened so badges/text stay readable on white
+  heat: { low: '#8A6D00', medium: '#B85A00', high: '#D8343A' },
 };
 
-export const radius = { sm: 12, md: 20, lg: 28, pill: 999 };
+export const radius = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
 
-export const spacing = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 };
+export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
 
 export const fonts = {
-  heading: 'Inter_800ExtraBold', // tight tracking, bold
-  body: 'Inter_400Regular',
-  bodyBold: 'Inter_600SemiBold',
-  mono: 'IBMPlexMono_400Regular', // small uppercase labels with letter spacing
+  heading: 'SpaceGrotesk_700Bold',
+  bodyBold: 'SpaceGrotesk_500Medium',
+  body: 'SpaceGrotesk_400Regular',
+  mono: 'JetBrainsMono_400Regular',     // labels, numbers, IPs, logs, tables
+  monoBold: 'JetBrainsMono_700Bold',
+  pixel: 'PressStart2P_400Regular',     // "WARDNET" wordmark only
 };
 
 export const shadow = {

@@ -33,6 +33,7 @@ class Report(Base):
     description: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default='PENDING', server_default='PENDING', index=True)
     admin_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    heat: Mapped[int | None] = mapped_column(Integer, nullable=True)  # danger 1-10, set by the admin on verify
     reviewed_by: Mapped[int | None] = mapped_column(ForeignKey('users.id'), nullable=True)
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

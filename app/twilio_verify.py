@@ -12,7 +12,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from fastapi import HTTPException
+from fastapi import HTTPException 
 
 from .config import settings
 

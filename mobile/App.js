@@ -6,18 +6,22 @@ import {
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as SplashScreen from 'expo-splash-screen';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useFonts, Inter_400Regular, Inter_600SemiBold, Inter_800ExtraBold } from '@expo-google-fonts/inter';
-import { IBMPlexMono_400Regular } from '@expo-google-fonts/ibm-plex-mono';
-import { C, s, TAB_BAR_SPACE, heatColor, withAlpha } from './src/styles';
-import { colors, fonts, gradients, radius } from './src/theme';
+import { useFonts, SpaceGrotesk_400Regular, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
+import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
+import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
+import { C, s, TAB_BAR_SPACE, bgFor, heatColor, withAlpha } from './src/styles';
+import { colors, fonts, radius } from './src/theme';
+import LoginBackdrop from './src/LoginBackdrop';
+import HeatBar from './src/HeatBar';
+import { PhotoCarousel } from './src/Photos';
 import { AccentFill, Wordmark } from './src/ui';
 import { Text, TextInput } from './src/text';
 import { PrefsProvider, getPref, setPref, usePrefs } from './src/prefs';
-import PillTabBar from './src/PillTabBar';
-import ExploreScreen from './src/Explore';
+import PillTabBar, { TAB_BAR_HEIGHT } from './src/PillTabBar';
+import ExploreScreen, { PostViewer } from './src/Explore';
 import CreateReport from './src/CreateReport';
 import PhoneVerify from './src/PhoneVerify';
+import PermissionChecker from './src/PermissionChecker';
 import SocialFeed, { MyPageButton } from './src/Social';
 import SettingsScreen, { Avatar, ProfileScreen } from './src/Settings';
 import { FadeIn, NATIVE, ScalePress, ScreenFade, SlideIn, smooth, stagger } from './src/motion';
@@ -30,6 +34,7 @@ const NAV = [
   {key:'feed',     icon:'home-outline',          activeIcon:'home'},
   {key:'search',   icon:'search-outline',        activeIcon:'search'},
   {key:'create',   icon:'add-circle-outline',    activeIcon:'add-circle'},
+  {key:'checker',  icon:'shield-checkmark-outline', activeIcon:'shield-checkmark'},
   {key:'profile',  icon:'person-outline',        activeIcon:'person'},
   {key:'settings', icon:'settings-outline',      activeIcon:'settings'},
 ];
@@ -45,8 +50,10 @@ function Action({ title, onPress, outline = false, disabled = false, danger = fa
   </Pressable>;
 }
 function Field({label, value, setValue, placeholder, secure = false, multiline = false, keyboardType}) {
+  const [focus,setFocus]=useState(false);
   return <View><Text style={s.label}>{label}</Text><TextInput
-    style={[s.input, multiline && s.area]} placeholder={placeholder} placeholderTextColor={C.muted}
+    onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
+    style={[s.input, multiline && s.area, focus && {borderColor:C.accent,...Platform.select({web:{boxShadow:`0 0 0 3px ${withAlpha(C.accent,0.25)}`},default:{}})}]} placeholder={placeholder} placeholderTextColor={C.muted}
     value={value} onChangeText={setValue} secureTextEntry={secure} multiline={multiline}
     keyboardType={keyboardType} maxFontSizeMultiplier={1.2} autoCorrect={false} autoCapitalize="none" /></View>;
 }
@@ -68,7 +75,7 @@ function StrengthBar({password}) {
   const {t}=usePrefs();
   if (!password) return null;
   const score=passwordScore(password);
-  const color=score<=1?colors.heat.high:score===2?colors.heat.medium:score===3?colors.cyanLight:colors.heat.low;
+  const color=score<=1?C.heat.high:score===2?C.heat.medium:score===3?C.heat.low:C.accent;
   return <View style={{marginTop:2,marginBottom:6}}>
     <View style={{flexDirection:'row'}}>
       {[1,2,3,4].map(i=><View key={i} style={{flex:1,height:5,borderRadius:3,marginRight:i<4?4:0,backgroundColor:i<=score?color:C.line}}/>)}
@@ -85,7 +92,7 @@ function ErrorMessage({message}) { return message ? <Text style={s.warning}>{mes
 function Badge({text, level}) {
   if(!level) return <View style={s.badge}><Text style={s.badgeText}>{text}</Text></View>;
   const c=heatColor(level);
-  return <View style={[s.badge,{backgroundColor:withAlpha(c,0.16),borderWidth:1,borderColor:c}]}><Text style={[s.badgeText,{color:c}]}>{text}</Text></View>;
+  return <View style={[s.badge,{backgroundColor:withAlpha(c,0.14),borderWidth:1,borderColor:c}]}><Text style={[s.badgeText,{color:c}]}>{text}</Text></View>;
 }
 function Empty({title, subtitle}) { return <View style={{alignItems:'center', padding:30}}><Text style={s.strong}>{title}</Text><Text style={[s.muted,{textAlign:'center',marginTop:8}]}>{subtitle}</Text></View>; }
 // WardNet logo: a pixel-art shield with a check mark (same artwork as assets/logo.svg)
@@ -153,8 +160,8 @@ function AlertCard({item}) {
   return <View style={s.post}><CardHeader hideName avatar="!" name="wardnet.security" subtitle={`${item.platform?t(`platform.${item.platform}`):'ALERT'} · ${t('feed.verifiedAlert')}`}
     right={<Badge text={item.threat_level} level={item.threat_level}/>}/>
     <View style={[s.deepCard,{aspectRatio:1,justifyContent:'flex-end'}]}>
-      <Ionicons name="warning" size={230} color={withAlpha(colors.cyan,0.10)} style={{position:'absolute',right:-40,top:-30}}/>
-      <View style={{position:'absolute',top:-60,right:-60,width:190,height:190,borderRadius:95,backgroundColor:withAlpha(colors.cyan,0.18)}}/>
+      <Ionicons name="warning" size={230} color={withAlpha(colors.neon,0.10)} style={{position:'absolute',right:-40,top:-30}}/>
+      <View style={{position:'absolute',top:-60,right:-60,width:190,height:190,borderRadius:95,backgroundColor:withAlpha(colors.neon,0.18)}}/>
       <Text style={[s.eyebrow,{color:C.accent,marginBottom:8}]}>{t('feed.official')}</Text>
       <View style={{height:1,backgroundColor:C.text,opacity:0.4,marginBottom:12}}/>
       <Text style={{color:C.text,fontSize:24,fontWeight:'800',letterSpacing:-1,lineHeight:30}} numberOfLines={4}>{item.title}</Text>
@@ -182,43 +189,22 @@ function VerifiedReportCard({item}) {
     <Pressable onPress={()=>{smooth();setExpanded(v=>!v);}} style={[s.deepCard,{marginTop:2}]}>
       <Text style={{color:C.text,fontSize:18,fontWeight:'600',marginBottom:6}} numberOfLines={2}>{item.target}</Text>
       <Text style={s.onDeepText} numberOfLines={expanded?undefined:5}>{item.description}</Text>
+      {!!item.heat&&<View style={{marginTop:12}}><HeatBar heat={item.heat}/></View>}
       <Text style={[s.onDeepText,{fontSize:10,opacity:0.6,marginTop:10,letterSpacing:0.5}]}>{item.created_at?dateText(item.created_at).toUpperCase():''}</Text>
     </Pressable>
-  </View>;
-}
-function PrivatePhoto({base,token,url}) {
-  const {t}=usePrefs();
-  const [src,setSrc]=useState(null);
-  const [error,setError]=useState(false);
-  useEffect(()=>{
-    if(!url||!token) return;
-    let live = true;
-    let objectUrl = null;
-    if(Platform.OS === 'web') {
-      fetchPrivateImage(base,url,token).then(blob=>{
-        objectUrl=URL.createObjectURL(blob);if(live)setSrc(objectUrl);else URL.revokeObjectURL(objectUrl);
-      }).catch(()=>{if(live)setError(true);});
-    } else {
-      setSrc({uri:normalizeBaseUrl(base)+url,headers:{Authorization:`Bearer ${token}`}});
-    }
-    return ()=>{ live=false; if(objectUrl) URL.revokeObjectURL(objectUrl); };
-  },[base,token,url]);
-  return <View style={{width:'33.33%',padding:2}}>{src
-    ? <Image source={typeof src==='string'?{uri:src}:src} resizeMode="cover" style={{height:100,width:'100%',backgroundColor:C.line,borderRadius:10}} />
-    : <View style={{height:100,backgroundColor:C.line,borderRadius:10,justifyContent:'center',alignItems:'center'}}><Text style={s.muted}>{error?t('mine.imgError'):t('mine.loading')}</Text></View>}
   </View>;
 }
 function ReportCard({item,base,token,admin=false,onSelect}) {
   const {t}=usePrefs();
   const [expanded,setExpanded]=useState(false);
-  const statusColor = item.status==='VERIFIED'?colors.heat.low:item.status==='REJECTED'?colors.heat.high:C.muted;
+  const statusColor = item.status==='VERIFIED'?C.accent:item.status==='REJECTED'?C.heat.high:C.muted;
   return <View style={s.post}><CardHeader avatar={(item.platform||'R')[0].toUpperCase()}
       name={admin?t('mine.reportNo',{id:item.id}):t('mine.myReport')} subtitle={`${item.platform?t(`platform.${item.platform}`):''} · ${item.scam_type}`}
       right={item.status==='VERIFIED'?<PixelCheck/>:<Text style={{color:statusColor,fontSize:12,fontWeight:'800'}}>{t(`status.${item.status}`)}</Text>}/>
-    {!!item.screenshots?.length && <View style={{flexDirection:'row',flexWrap:'wrap',marginHorizontal:5}}>
-      {item.screenshots.map(photo=><PrivatePhoto key={photo.id} base={base} token={token} url={photo.url}/>)}</View>}
+    {!!item.screenshots?.length && <PhotoCarousel photos={item.screenshots} base={base} token={token}/>}
     <View style={{padding:15}}><Text style={s.strong}>{item.target}</Text>
       <Text style={[s.text,{marginTop:8}]} numberOfLines={expanded?undefined:4}>{item.description}</Text>
+      {!!item.heat && <View style={{marginTop:10}}><HeatBar heat={item.heat}/></View>}
       {!!item.priority && <Text style={[s.muted,{marginTop:9}]}>{t('mine.priority')}: {item.priority.label} · {item.priority.independent_reporters} {t('mine.reporters')}</Text>}
       {!!item.admin_note && <Text style={[s.muted,{marginTop:8}]}>{t('mine.adminNote')}: {item.admin_note}</Text>}
     </View><PostActions detail={`${t('mine.reportNo',{id:item.id})}${item.created_at?' · '+dateText(item.created_at):''}`}
@@ -242,12 +228,12 @@ function LoginScreen({api, online, onRetry, onLogin}) {
   if(verifying) return <PhoneVerify api={api} initialPhone={phone}
     onCancel={()=>setVerifying(false)}
     onVerified={(p,token)=>{setPhone(p);setVerifying(false);submit({phone:p,token});}}/>;
-  return <LinearGradient colors={themeMode==='light'?gradients.lightBg:gradients.header} style={{flex:1}}><ScrollView contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:16}} keyboardShouldPersistTaps="handled">
-    <FadeIn style={{width:'100%',maxWidth:420}}><Panel style={{width:'100%',maxWidth:420,marginHorizontal:0}}><View style={{padding:18}}>
-      <Wordmark size={48}>wardnet</Wordmark>
-      <Text style={[s.mono,{textAlign:'center',marginTop:6,marginBottom:18}]}>{t('tagline')}</Text>
+  return <View style={{flex:1}}><LoginBackdrop light={themeMode==='light'}/><ScrollView style={{zIndex:2}} contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:16}} keyboardShouldPersistTaps="handled">
+    <FadeIn style={{width:'100%',maxWidth:400}}><View style={{width:'100%',maxWidth:400,backgroundColor:withAlpha(C.card,0.88),borderWidth:1,borderColor:C.line,borderRadius:radius.xl,padding:32}}>
+      <Wordmark size={15}>wardnet</Wordmark>
       <SlideIn key={mode} dir={mode==='login'?-1:1}>
-      <Text style={[s.title,{fontSize:20,textAlign:'center',marginBottom:8}]}>{mode==='login'?t('login.signIn'):t('login.createTitle')}</Text>
+      <Text style={[s.title,{fontSize:28,letterSpacing:0,marginTop:24,marginBottom:4}]}>{mode==='login'?t('login.signIn'):t('login.createTitle')}</Text>
+      <Text style={[s.muted,{fontSize:14,marginBottom:8}]}>{t('tagline')}</Text>
       <Field label={t('login.username')} value={name} setValue={setName} placeholder="username" />
       <Field label={t('login.password')} value={password} setValue={setPassword} placeholder="••••••••" secure/>
       {mode==='register' && <StrengthBar password={password}/>}
@@ -260,8 +246,8 @@ function LoginScreen({api, online, onRetry, onLogin}) {
         <Text style={[s.muted,{marginLeft:6}]}>{t('login.offline')} </Text>
         <Pressable onPress={onRetry} hitSlop={8}><Text style={[s.strong,{color:C.accent,fontSize:12}]}>{t('login.retry')}</Text></Pressable>
       </FadeIn>}
-    </View></Panel></FadeIn>
-  </ScrollView></LinearGradient>;
+    </View></FadeIn>
+  </ScrollView></View>;
 }
 function FeedScreen({api}) {
   const {t}=usePrefs();
@@ -293,11 +279,12 @@ function MyReportsScreen({api,base,token}) {
 function AdminScreen({api,base,token}) {
   const [filter,setFilter]=useState('PENDING');const [items,setItems]=useState([]);const [selected,setSelected]=useState(null);
   const [reason,setReason]=useState('');const [title,setTitle]=useState('');const [body,setBody]=useState('');
+  const [heat,setHeat]=useState(5);
   const [level,setLevel]=useState('MEDIUM');const [reportIds,setReportIds]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);
   const load=useCallback(async()=>{setBusy(true);setError('');try{const data=await api(`/api/admin/reports/?status=${filter}&limit=100`);setItems(data.items||[]);}catch(e){setError(e.message);}finally{setBusy(false);}},[api,filter]);
   useEffect(()=>{load();},[load]);
   async function decide(status){if(!selected||reason.trim().length<10){setError('Enter a review reason of at least 10 characters.');return;}
-    setBusy(true);setError('');try{await api(`/api/admin/reports/${selected.id}/`,{method:'PATCH',body:{status,reason:reason.trim()}});setSelected(null);setReason('');await load();}
+    setBusy(true);setError('');try{await api(`/api/admin/reports/${selected.id}/`,{method:'PATCH',body:{status,reason:reason.trim(),...(status==='VERIFIED'?{heat}:{})}});setSelected(null);setReason('');setHeat(5);await load();}
     catch(e){setError(e.message);}finally{setBusy(false);}}
   async function publish(){const ids=[...new Set(reportIds.split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0))];
     if(!ids.length){setError('Enter at least one VERIFIED report ID.');return;}
@@ -310,6 +297,8 @@ function AdminScreen({api,base,token}) {
       <ReportCard item={selected} base={base} token={token} admin onSelect={()=>{}}/>
       {selected.status==='PENDING' && <><Field label="Write a short reason first (10+ letters)" value={reason} setValue={setReason} multiline placeholder="Example: Checked the screenshots, the account is a scam"/>
         <Text style={{marginLeft:8,marginBottom:4,fontSize:12,fontWeight:'700',color:reason.trim().length>=10?C.ok:C.muted}}>{reason.trim().length}/10</Text>
+        <Text style={s.label}>Danger level (tap a cell — further left = more critical)</Text>
+        <View style={{marginVertical:8}}><HeatBar heat={heat} onChange={setHeat}/></View>
         <ErrorMessage message={error}/>
         <Action title={busy?'Saving…':'Verify report'} disabled={busy} onPress={()=>decide('VERIFIED')}/><Action title="Reject report" danger disabled={busy} onPress={()=>decide('REJECTED')}/></>}</View></Panel>
       :items.length?items.map(item=><ReportCard key={item.id} item={item} base={base} token={token} admin onSelect={r=>{setSelected(r);setReason('');setReportIds(String(r.id));}}/>):!busy?<Panel><Empty title="Empty queue" subtitle="No reports match this filter."/></Panel>:null}
@@ -329,7 +318,7 @@ function useThemeVeil(mode) {
   const [veil, setVeil] = useState(null);
   useLayoutEffect(() => {
     if (prev.current === mode) return;
-    setVeil(prev.current==='light'?gradients.lightBg[0]:colors.black);
+    setVeil(bgFor(prev.current));
     prev.current = mode;
     fade.setValue(0.92);
     Animated.timing(fade, { toValue: 0, duration: 450, easing: Easing.out(Easing.quad), useNativeDriver: NATIVE })
@@ -346,7 +335,7 @@ function MainApp(){
   const light=mode==='light';
   const {width}=useWindowDimensions();const wide=width>=900;
   const [base,setBase]=useState(DEFAULT_API_URL);const [token,setToken]=useState(null);const [user,setUser]=useState(null);
-  const [page,setPage]=useState('feed');const [booting,setBooting]=useState(true);
+  const [page,setPage]=useState('feed');const [posts,setPosts]=useState(null);const [booting,setBooting]=useState(true);
   const [visited,setVisited]=useState(['feed']);const [mineKey,setMineKey]=useState(0);
   const [avatar,setAvatarState]=useState(null);
   useEffect(()=>{setVisited(v=>v.includes(page)?v:[...v,page]);},[page]);
@@ -380,24 +369,24 @@ function MainApp(){
   function renderPage(key){
     switch(key){
       case 'feed': return <SocialFeed api={api} user={user}/>;
-      case 'search': return <ExploreScreen api={api}/>;
+      case 'search': return <ExploreScreen api={api} base={base} token={token} onOpenPosts={(items,start)=>setPosts({items,start})}/>;
       case 'create': return <CreateReport api={api} onDone={()=>{setMineKey(k=>k+1);setPage('profile');}}/>;
       case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
+      case 'checker': return <PermissionChecker/>;
       case 'admin': return user.role==='ADMIN'?<AdminScreen api={api} base={base} token={token}/>:null;
       default: return <SettingsScreen user={user} avatar={avatar} onAvatar={setAvatar} onLogout={logout} onAdmin={()=>setPage('admin')}/>;
     }
   }
 
   // Desktop / wide-screen sidebar item
-  function sideButton(route){const active=page===route.key;return <Pressable key={route.key} accessibilityRole="button" onPress={()=>setPage(route.key)}
-    style={{flexDirection:'row',alignItems:'center',padding:14,marginVertical:3,borderRadius:radius.pill,backgroundColor:active?C.accentSoft:'transparent'}}>
+  function sideButton(route){const active=page===route.key;return <Pressable key={route.key} accessibilityRole="button" onPress={()=>{setPosts(null);setPage(route.key);}}
+    style={{flexDirection:'row',alignItems:'center',padding:13,marginVertical:3,borderRadius:radius.pill,borderWidth:1,borderColor:active?withAlpha(C.accent,0.4):'transparent',backgroundColor:active?C.accentSoft:'transparent'}}>
     <Ionicons name={active?route.activeIcon:route.icon} size={22} color={active?C.accent:C.muted}/>
     <Text style={{fontSize:16,marginLeft:16,color:active?C.accent:C.muted,fontWeight:active?'800':'500'}}>{route.label}</Text>
   </Pressable>;}
 
-  return <SafeAreaView style={[s.app,light&&{backgroundColor:'transparent'}]} edges={['top','bottom']}>
-    <StatusBar barStyle={light?'dark-content':'light-content'} backgroundColor={light?gradients.lightBg[0]:colors.black}/>
-    {light&&<LinearGradient pointerEvents="none" colors={gradients.lightBg} style={{position:'absolute',top:0,left:0,right:0,bottom:0}}/>}
+  return <SafeAreaView style={s.app} edges={['top','bottom']}>
+    <StatusBar barStyle={light?'dark-content':'light-content'} backgroundColor={C.bg}/>
     <Backdrop/>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
     {booting?<ActivityIndicator size="large" color={C.accent} style={{marginTop:80}}/>:!user?<LoginScreen api={api} online={online} onRetry={connect} onLogin={onLogin}/>:
@@ -418,7 +407,8 @@ function MainApp(){
               {renderPage(r.key)}
             </ScrollView>
           </ScreenFade>)}
-          {!wide&&!keyboardOpen&&<PillTabBar tabs={routes} activeKey={page} onChange={setPage} bottom={10}/>}
+          {posts&&<PostViewer base={base} token={token} items={posts.items} start={posts.start} onClose={()=>setPosts(null)} bottomSpace={wide||keyboardOpen?0:TAB_BAR_HEIGHT}/>}
+          {!wide&&!keyboardOpen&&<PillTabBar tabs={routes} activeKey={page} onChange={k=>{setPosts(null);setPage(k);}} bottom={10}/>}
         </View>
       </View>}
     </KeyboardAvoidingView>
@@ -426,7 +416,7 @@ function MainApp(){
   </SafeAreaView>;
 }
 export default function App(){
-  const [fontsLoaded,fontError]=useFonts({[fonts.body]:Inter_400Regular,[fonts.bodyBold]:Inter_600SemiBold,[fonts.heading]:Inter_800ExtraBold,[fonts.mono]:IBMPlexMono_400Regular});
+  const [fontsLoaded,fontError]=useFonts({[fonts.body]:SpaceGrotesk_400Regular,[fonts.bodyBold]:SpaceGrotesk_500Medium,[fonts.heading]:SpaceGrotesk_700Bold,[fonts.mono]:JetBrainsMono_400Regular,[fonts.monoBold]:JetBrainsMono_700Bold,[fonts.pixel]:PressStart2P_400Regular});
   const ready=fontsLoaded||!!fontError;
   useEffect(()=>{if(ready)SplashScreen.hideAsync().catch(()=>{});},[ready]);
   if(!ready)return null; // splash screen stays visible until the fonts are loaded
