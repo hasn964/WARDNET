@@ -14,7 +14,7 @@ import { FadeIn, ScalePress, stagger } from './motion';
 
 const PAGE = 20;
 
-function timeAgo(iso, t) {
+export function timeAgo(iso, t) {
   const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
   if (sec < 60) return t('soc.now');
   if (sec < 3600) return `${Math.floor(sec / 60)}${t('soc.m')}`;
@@ -22,7 +22,7 @@ function timeAgo(iso, t) {
   if (sec < 7 * 86400) return `${Math.floor(sec / 86400)}${t('soc.d')}`;
   return new Date(iso).toLocaleDateString();
 }
-function confirmAction(message, okLabel, onOk) {
+export function confirmAction(message, okLabel, onOk) {
   if (Platform.OS === 'web') { if (window.confirm(message)) onOk(); return; }
   Alert.alert(message, undefined, [{ text: 'Cancel', style: 'cancel' }, { text: okLabel, style: 'destructive', onPress: onOk }]);
 }

@@ -10,17 +10,19 @@ It never grants, revokes or edits anything, there is no backend call, and all da
 - `src/permissionRisk.ts` risk rules (High / Medium) and the High risk / Check / Normal score
 - `src/PermissionChecker.js` home list + app details screen
 - `src/i18n.js` keys `nav.checker` and `pc.*` (English and Arabic, RTL-aware layout)
-- `eas.json` build profiles, `expo-dev-client` added to `package.json`
+- `eas.json` build profiles (`expo-dev-client` is added only when you make a dev build)
 
 ## Run it (it does NOT work in Expo Go)
 The scanner is native code, so you need a development build:
 
-1. `cd mobile && npm install`
+1. `cd mobile && npm install && npx expo install expo-dev-client` (the package is NOT installed by default, so that the normal `npm start` QR keeps opening in Expo Go on both Android and iOS)
 2. `npm install -g eas-cli` then `eas login`
 3. `eas build:configure` (first time only; `eas.json` already exists)
 4. `npm run build:dev` (same as `eas build --profile development --platform android`)
 5. Install the APK from the build page on your Android phone.
-6. `npx expo start --dev-client` and open the installed WardNet dev app.
+6. `npm run start:dev` and open the installed WardNet dev app.
+
+After testing, you can `npm uninstall expo-dev-client` to go back to the Expo Go QR.
 
 Local alternative (Android Studio + SDK installed): `npx expo run:android`.
 In Expo Go, on iOS and on web the tab shows an explanatory message instead of crashing.

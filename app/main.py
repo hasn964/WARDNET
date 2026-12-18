@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from .database import get_db
 from .social import router as social_router, create_official_post
+from .report_social import router as report_social_router, engagement
 from .twilio_verify import start_verification, check_verification
 from .files import folder, save_evidence, delete_evidence
 
@@ -109,6 +110,7 @@ app.add_middleware(
 
 
 app.include_router(social_router)
+app.include_router(report_social_router)
 
 
 # ==========================================
@@ -284,6 +286,11 @@ def profile(
 # REPORT SERIALIZATION
 # ==========================================
 
+def evidence_exists(evidence) -> bool:
+    """True when the stored image file is still on disk (rows can outlive deleted files)."""
+    return (folder() / evidence.storage_key).is_file()
+
+
 def report_dict(
     report: Report,
     counts=None,
@@ -309,6 +316,7 @@ def report_dict(
                 ),
             }
             for evidence in report.evidence
+            if evidence_exists(evidence)
         ],
     }
 
@@ -1063,6 +1071,8 @@ def public_feed(
         .limit(limit)
     ).all()
 
+    stats = engagement(db, user, [r.id for r in reports])
+
     # Do not expose reporter identities or private notes.
     # Screenshots of VERIFIED reports are shown to signed-in users only,
     # through the login-protected endpoint below.
@@ -1076,6 +1086,7 @@ def public_feed(
             "description": report.description,
             "status": "VERIFIED",
             "heat": report.heat,
+            **stats[report.id],
             "created_at": report.created_at.isoformat(),
             "screenshots": [
                 {
@@ -1083,6 +1094,7 @@ def public_feed(
                     "url": f"/api/feed/{report.id}/evidence/{evidence.id}/",
                 }
                 for evidence in report.evidence
+                if evidence_exists(evidence)
             ],
         }
         for report in reports

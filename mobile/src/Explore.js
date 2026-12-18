@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, heatColor, mix, s, withAlpha } from './styles';
 import HeatBar from './HeatBar';
 import { PhotoCarousel, PrivatePhoto } from './Photos';
+import { ReportEngage } from './ReportEngage';
 import { colors } from './theme';
 import { FadeIn, NATIVE, ScalePress } from './motion';
 import { Text, TextInput } from './text';
@@ -34,7 +35,7 @@ function normalize(alerts, reports) {
   }));
   const r = reports.map((x) => ({
     key: `r${x.id}`, kind: 'report', id: x.id, platform: (x.platform || 'other').toLowerCase(),
-    title: x.scam_type, target: x.target, description: x.description, heat: x.heat, photos: x.screenshots || [], created_at: x.created_at,
+    title: x.scam_type, target: x.target, description: x.description, heat: x.heat, photos: x.screenshots || [], likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
   }));
   return [...a, ...r].sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
 }
@@ -150,7 +151,7 @@ function Tile({ item, w, h, base, token, index, onPress }) {
 
 /** Instagram-style post view: a normal free-scrolling feed that opens at the tapped post.
  *  Rendered by App inside the content area (not a Modal) so the bottom tab bar stays on screen. */
-export function PostViewer({ items, start, base, token, onClose, bottomSpace = 0 }) {
+export function PostViewer({ items, start, api, base, token, onClose, bottomSpace = 0 }) {
   const { t } = usePrefs();
   const scroller = useRef(null);
   const jumped = useRef(false);
@@ -173,14 +174,14 @@ export function PostViewer({ items, start, base, token, onClose, bottomSpace = 0
       </View>
       <ScrollView ref={scroller} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: bottomSpace + 16 }}>
         {items.map((item, i) => (
-          <View key={item.key} onLayout={onItemLayout(i)}><PostCard item={item} base={base} token={token} /></View>
+          <View key={item.key} onLayout={onItemLayout(i)}><PostCard item={item} api={api} base={base} token={token} /></View>
         ))}
       </ScrollView>
     </View>
   );
 }
 
-function PostCard({ item, base, token }) {
+function PostCard({ item, api, base, token }) {
   const { t } = usePrefs();
   const [expanded, setExpanded] = useState(false);
   const isAlert = item.kind === 'alert';
@@ -213,6 +214,7 @@ function PostCard({ item, base, token }) {
       </View>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10 }}>
+        {!isAlert && <View style={{ marginRight: 18 }}><ReportEngage item={item} api={api} /></View>}
         <Pressable onPress={share} hitSlop={8} accessibilityLabel={t('explore.share')} style={{ marginRight: 16 }}>
           <Ionicons name="paper-plane-outline" size={25} color={C.text} />
         </Pressable>

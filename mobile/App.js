@@ -22,6 +22,7 @@ import ExploreScreen, { PostViewer } from './src/Explore';
 import CreateReport from './src/CreateReport';
 import PhoneVerify from './src/PhoneVerify';
 import PermissionChecker from './src/PermissionChecker';
+import Intro from './src/Intro';
 import SocialFeed, { MyPageButton } from './src/Social';
 import SettingsScreen, { Avatar, ProfileScreen } from './src/Settings';
 import { FadeIn, NATIVE, ScalePress, ScreenFade, SlideIn, smooth, stagger } from './src/motion';
@@ -407,7 +408,7 @@ function MainApp(){
               {renderPage(r.key)}
             </ScrollView>
           </ScreenFade>)}
-          {posts&&<PostViewer base={base} token={token} items={posts.items} start={posts.start} onClose={()=>setPosts(null)} bottomSpace={wide||keyboardOpen?0:TAB_BAR_HEIGHT}/>}
+          {posts&&<PostViewer api={api} base={base} token={token} items={posts.items} start={posts.start} onClose={()=>setPosts(null)} bottomSpace={wide||keyboardOpen?0:TAB_BAR_HEIGHT}/>}
           {!wide&&!keyboardOpen&&<PillTabBar tabs={routes} activeKey={page} onChange={k=>{setPosts(null);setPage(k);}} bottom={10}/>}
         </View>
       </View>}
@@ -419,6 +420,7 @@ export default function App(){
   const [fontsLoaded,fontError]=useFonts({[fonts.body]:SpaceGrotesk_400Regular,[fonts.bodyBold]:SpaceGrotesk_500Medium,[fonts.heading]:SpaceGrotesk_700Bold,[fonts.mono]:JetBrainsMono_400Regular,[fonts.monoBold]:JetBrainsMono_700Bold,[fonts.pixel]:PressStart2P_400Regular});
   const ready=fontsLoaded||!!fontError;
   useEffect(()=>{if(ready)SplashScreen.hideAsync().catch(()=>{});},[ready]);
+  const [intro,setIntro]=useState(true);
   if(!ready)return null; // splash screen stays visible until the fonts are loaded
-  return <SafeAreaProvider><PrefsProvider><MainApp/></PrefsProvider></SafeAreaProvider>;
+  return <SafeAreaProvider><PrefsProvider><MainApp/>{intro&&<Intro onDone={()=>setIntro(false)}/>}</PrefsProvider></SafeAreaProvider>;
 }
