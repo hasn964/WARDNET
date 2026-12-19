@@ -6,7 +6,6 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, mix, s, withAlpha } from './styles';
-import { SeverityBadge } from './Severity';
 import { PhotoCarousel, PrivatePhoto } from './Photos';
 import { ReportEngage } from './ReportEngage';
 import { colors } from './theme';
@@ -24,20 +23,16 @@ const TONES = [colors.surface, mix(colors.surface, colors.neon, 0.15), mix(color
   mix(colors.bg, colors.surface, 0.5), mix(colors.surface, colors.neon, 0.2), colors.bg];
 
 const toneFor = (item) => TONES[(item.id * 7 + item.platform.length) % TONES.length];
-const iconFor = (item) => PLATFORM_ICON[item.platform] || PLATFORM_ICON.other;
+const iconFor = (item) => (item.kind === 'post' ? 'person' : PLATFORM_ICON[item.platform] || PLATFORM_ICON.other);
 const dateOf = (item) => (item.created_at ? new Date(item.created_at).toLocaleDateString() : '');
 
-function normalize(alerts, reports) {
-  const a = alerts.map((x) => ({
-    key: `a${x.id}`, kind: 'alert', id: x.id, platform: (x.platform || 'other').toLowerCase(),
-    title: x.title, target: x.target, description: x.description, level: x.threat_level,
-    count: x.reports_count, created_at: x.created_at,
-  }));
-  const r = reports.map((x) => ({
-    key: `r${x.id}`, kind: 'report', id: x.id, platform: (x.platform || 'other').toLowerCase(),
-    title: x.scam_type, target: x.target, description: x.description, severity: x.severity, photos: x.screenshots || [], likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
-  }));
-  return [...a, ...r].sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
+// Explore shows ordinary member posts only (no verified reports, no official alerts).
+function normalize(posts) {
+  return posts.filter((x) => x.kind === 'USER').map((x) => ({
+    key: `p${x.id}`, kind: 'post', id: x.id, platform: 'other',
+    title: x.body, target: `@${x.author?.username || ''}`, description: x.body,
+    likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
+  })).sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
 }
 
 export default function ExploreScreen({ api, base, token, onOpenPosts }) {
@@ -46,26 +41,20 @@ export default function ExploreScreen({ api, base, token, onOpenPosts }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
-  const [platform, setPlatform] = useState('all');
   const [width, setWidth] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true); setError('');
-    const [alerts, reports] = await Promise.allSettled([api('/api/alerts/'), api('/api/feed/')]);
-    if (alerts.status === 'rejected' && reports.status === 'rejected') setError(alerts.reason?.message || 'Could not load.');
-    setItems(normalize(
-      alerts.status === 'fulfilled' ? alerts.value || [] : [],
-      reports.status === 'fulfilled' ? reports.value || [] : [],
-    ));
+    try { setItems(normalize((await api('/api/posts/?scope=all&limit=50')) || [])); }
+    catch (e) { setItems([]); setError(e.message || 'Could not load.'); }
     setLoading(false);
   }, [api]);
   useEffect(() => { load(); }, [load]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return items.filter((it) => (platform === 'all' || it.platform === platform) && (!q
-      || [it.title, it.target, it.description, it.platform].some((f) => (f || '').toLowerCase().includes(q))));
-  }, [items, query, platform]);
+    return items.filter((it) => !q || [it.title, it.target, it.description].some((f) => (f || '').toLowerCase().includes(q)));
+  }, [items, query]);
 
   return (
     <View style={{ width: '100%', maxWidth: 935, alignSelf: 'center' }} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
@@ -84,16 +73,7 @@ export default function ExploreScreen({ api, base, token, onOpenPosts }) {
           )}
         </View>
       </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 12, paddingVertical: 10 }}>
-        {PLATFORMS.map((p) => (
-          <ScalePress key={p} onPress={() => setPlatform(p)} scaleTo={0.9}
-            style={[s.chip, { flexDirection: 'row', alignItems: 'center' }, p === platform && s.chipSelected]}>
-            {p !== 'all' && <Ionicons name={PLATFORM_ICON[p]} size={12} color={p === platform ? C.onAccent : C.muted} style={{ marginRight: 5 }} />}
-            <Text style={[s.chipLabel, p === platform && s.chipLabelSelected]}>{p === 'all' ? t('explore.forYou') : t(`platform.${p}`)}</Text>
-          </ScalePress>
-        ))}
-      </ScrollView>
+      <View style={{ height: 10 }} />
 
       {!!error && <Text style={s.warning}>{error}</Text>}
       {loading ? <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />
@@ -130,13 +110,8 @@ function Tile({ item, w, h, base, token, index, onPress }) {
           ? <View style={{ position: 'absolute', top: 0, left: 0 }}><PrivatePhoto base={base} token={token} url={photo.url} size={w} /></View>
           : <Ionicons name={iconFor(item)} size={64} color={withAlpha(colors.text, 0.12)} style={{ position: 'absolute', right: -14, top: 6 }} />}
         <View style={{ position: 'absolute', top: 7, right: 7 }}>
-          <Ionicons name={reel ? 'play' : item.kind === 'alert' ? 'warning' : 'shield-checkmark'} size={15} color={colors.text} />
+          <Ionicons name={reel ? 'play' : 'chatbubble-ellipses'} size={15} color={colors.text} />
         </View>
-        {!!(item.kind === 'alert' ? item.level : item.severity) && (
-          <View style={{ position: 'absolute', top: 7, left: 7 }}>
-            <SeverityBadge level={item.kind === 'alert' ? item.level : item.severity} size="sm" short />
-          </View>
-        )}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 7, backgroundColor: C.scrim }}>
           <Text numberOfLines={reel ? 3 : 2} style={{ color: colors.text, fontWeight: '800', fontSize: reel ? 14 : 11.5 }}>{item.title}</Text>
           <Text numberOfLines={1} style={{ color: colors.neon, fontSize: 10, marginTop: 2 }}>{item.target}</Text>
@@ -181,10 +156,7 @@ export function PostViewer({ items, start, api, base, token, onClose, bottomSpac
 function PostCard({ item, api, base, token }) {
   const { t } = usePrefs();
   const [expanded, setExpanded] = useState(false);
-  const isAlert = item.kind === 'alert';
-  const share = () => Share.share({
-    message: `WardNet ${isAlert ? 'verified alert' : 'verified report'}: ${item.title}\n${item.target}\n\n${item.description}`,
-  }).catch(() => {});
+  const share = () => Share.share({ message: `${item.description}\n— ${item.target} (WardNet)` }).catch(() => {});
   return (
     <View style={{ borderBottomWidth: 1, borderBottomColor: C.line, paddingBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 10 }}>
@@ -192,10 +164,9 @@ function PostCard({ item, api, base, token }) {
           <Ionicons name={iconFor(item)} size={16} color={C.text} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{isAlert ? 'wardnet.security' : 'verified.report'}</Text>
-          <Text style={{ color: C.muted, fontSize: 11 }}>{t(`platform.${item.platform}`)} · {dateOf(item)}</Text>
+          <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{item.target}</Text>
+          <Text style={{ color: C.muted, fontSize: 11 }}>{dateOf(item)}</Text>
         </View>
-        {isAlert && !!item.level && <SeverityBadge level={item.level} />}
       </View>
       {item.photos?.length ? <PhotoCarousel photos={item.photos} base={base} token={token} /> : (
       <View style={{ width: '100%', aspectRatio: 1, backgroundColor: toneFor(item), overflow: 'hidden', justifyContent: 'flex-end' }}>
@@ -207,7 +178,7 @@ function PostCard({ item, api, base, token }) {
       </View>
       )}
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingTop: 10 }}>
-        {!isAlert && <View style={{ marginRight: 18 }}><ReportEngage item={item} api={api} /></View>}
+        <View style={{ marginRight: 18 }}><ReportEngage item={item} api={api} /></View>
         <Pressable onPress={share} hitSlop={8} accessibilityLabel={t('explore.share')} style={{ marginRight: 16 }}>
           <Ionicons name="paper-plane-outline" size={25} color={C.text} />
         </Pressable>
@@ -215,9 +186,7 @@ function PostCard({ item, api, base, token }) {
           <Ionicons name={expanded ? 'chevron-up-circle-outline' : 'information-circle-outline'} size={26} color={C.text} />
         </Pressable>
         <View style={{ flex: 1 }} />
-        {isAlert && <><Ionicons name="people-outline" size={15} color={C.muted} /><Text style={{ color: C.muted, fontSize: 12, marginLeft: 5 }}>{item.count ?? 0}</Text></>}
       </View>
-      {!isAlert && !!item.severity && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}><SeverityBadge level={item.severity} /></View>}
       <Pressable onPress={() => setExpanded((v) => !v)} style={{ paddingHorizontal: 14, paddingTop: 8 }}>
         <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }} numberOfLines={expanded ? undefined : 3}>
           <Text style={{ fontWeight: '800' }}>{item.target}  </Text>{item.description}

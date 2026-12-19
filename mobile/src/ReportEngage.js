@@ -16,12 +16,14 @@ export function ReportEngage({ item, api }) {
   const [likes, setLikes] = useState(item.likes || 0);
   const [comments, setComments] = useState(item.comments || 0);
   const [open, setOpen] = useState(false);
+  const isPost = item.kind === 'post'; // member post vs verified report
+  const base = isPost ? `/api/posts/${item.id}` : `/api/feed/${item.id}`;
 
   const toggleLike = async () => {
     const next = !liked;
     setLiked(next); setLikes((n) => Math.max(0, n + (next ? 1 : -1))); // instant, like Instagram
     try {
-      const res = await api(`/api/feed/${item.id}/like/`, { method: next ? 'POST' : 'DELETE' });
+      const res = await api(`${base}/like/`, { method: next ? 'POST' : 'DELETE' });
       setLiked(res.liked); setLikes(res.likes_count);
     } catch { setLiked(!next); setLikes((n) => Math.max(0, n + (next ? -1 : 1))); }
   };
@@ -38,7 +40,7 @@ export function ReportEngage({ item, api }) {
           {comments > 0 && <Text style={{ color: C.text, fontWeight: '700', marginLeft: 6, fontSize: 14 }}>{comments}</Text>}
         </ScalePress>
       </View>
-      {open && <CommentsSheet api={api} listUrl={`/api/feed/${item.id}/comments/`} deleteUrl={(c) => `/api/feed/comments/${c.id}/`}
+      {open && <CommentsSheet api={api} listUrl={`${base}/comments/`} deleteUrl={(c) => (isPost ? `/api/comments/${c.id}/` : `/api/feed/comments/${c.id}/`)}
         onClose={() => setOpen(false)} onCount={(d) => setComments((n) => Math.max(0, n + d))} />}
     </>
   );

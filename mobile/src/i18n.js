@@ -55,10 +55,10 @@ const en = {
   'status.PENDING': 'PENDING', 'status.VERIFIED': 'VERIFIED', 'status.REJECTED': 'REJECTED',
 
   // Explore
-  'explore.search': 'Search accounts, numbers, links, scams', 'explore.forYou': 'For you',
+  'explore.search': 'Search posts and people', 'explore.forYou': 'For you',
   'explore.empty': 'Nothing found',
-  'explore.emptySub': 'No verified reports match this search. That does not guarantee the account is safe.',
-  'explore.reels': 'Reports', 'explore.share': 'Share', 'explore.more': 'More', 'explore.less': 'Less',
+  'explore.emptySub': 'No posts match this search.',
+  'explore.reels': 'Posts', 'explore.share': 'Share', 'explore.more': 'More', 'explore.less': 'Less',
   'explore.verified': 'VERIFIED',
 
   // Create report
@@ -251,10 +251,10 @@ const ar = {
   'mine.adminNote': 'ملاحظة المشرف', 'mine.imgError': 'الصورة غير متاحة', 'mine.loading': 'جارٍ التحميل…',
   'status.PENDING': 'قيد المراجعة', 'status.VERIFIED': 'موثّق', 'status.REJECTED': 'مرفوض',
 
-  'explore.search': 'ابحث عن حسابات، أرقام، روابط، احتيال', 'explore.forYou': 'لك',
+  'explore.search': 'ابحث في المنشورات والأشخاص', 'explore.forYou': 'لك',
   'explore.empty': 'لا توجد نتائج',
-  'explore.emptySub': 'لا توجد بلاغات موثّقة تطابق البحث. هذا لا يعني أن الحساب آمن.',
-  'explore.reels': 'البلاغات', 'explore.share': 'مشاركة', 'explore.more': 'المزيد', 'explore.less': 'أقل',
+  'explore.emptySub': 'لا توجد منشورات تطابق البحث.',
+  'explore.reels': 'المنشورات', 'explore.share': 'مشاركة', 'explore.more': 'المزيد', 'explore.less': 'أقل',
   'explore.verified': 'موثّق',
 
   'create.stepOf': 'الخطوة {n} من {total}',
