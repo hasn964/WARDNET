@@ -13,6 +13,7 @@
     "android": {"package": "com.wardnet.testing"},
     "plugins": [
       "./plugins/withQueryAllPackages",
+      "./plugins/withCleartextTraffic",
       ["expo-image-picker", {"photosPermission": "WardNet needs access to the screenshots you select as evidence."}],
       "expo-secure-store",
       "expo-font",
