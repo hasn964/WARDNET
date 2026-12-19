@@ -16,15 +16,16 @@ def folder() -> Path:
     return path
 
 async def save_evidence(files: list[UploadFile], max_images: int = MAX_IMAGES,
-                        limit_msg: str = 'Maximum 3 screenshots per report') -> list[tuple[str,str,int]]:
+                        limit_msg: str = 'Maximum 3 screenshots per report',
+                        max_bytes: int = MAX_IMAGE_BYTES) -> list[tuple[str,str,int]]:
     if len(files) > max_images:
         raise HTTPException(400, limit_msg)
     saved = []
     try:
         for f in files:
-            content = await f.read(MAX_IMAGE_BYTES + 1)
-            if not content or len(content) > MAX_IMAGE_BYTES:
-                raise HTTPException(400, 'Each screenshot must be between 1 byte and 5 MB')
+            content = await f.read(max_bytes + 1)
+            if not content or len(content) > max_bytes:
+                raise HTTPException(400, f'Each screenshot must be between 1 byte and {max_bytes // (1024 * 1024)} MB')
             try:
                 with Image.open(io.BytesIO(content)) as image:
                     image.verify()

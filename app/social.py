@@ -24,6 +24,7 @@ router = APIRouter()
 MAX_POSTS_PER_DAY = 30
 MAX_COMMENTS_PER_DAY = 200
 MAX_POST_IMAGES = 4
+MAX_POST_IMAGE_BYTES = 12 * 1024 * 1024   # phone photos; the server re-encodes them anyway
 OFFICIAL_NAME = 'wardnet.security'
 
 
@@ -143,7 +144,7 @@ async def create_post_with_images(body: str = Form('', max_length=2000), images:
     if not body and not images:
         raise HTTPException(400, 'Post cannot be empty')
     _check_can_post(db, me)
-    saved = await save_evidence(images, MAX_POST_IMAGES, f'Maximum {MAX_POST_IMAGES} images per post')
+    saved = await save_evidence(images, MAX_POST_IMAGES, f'Maximum {MAX_POST_IMAGES} images per post', MAX_POST_IMAGE_BYTES)
     try:
         post = Post(user_id=me.id, kind='USER', body=body)
         db.add(post)

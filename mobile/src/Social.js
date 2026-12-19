@@ -118,6 +118,7 @@ function PostCard({ post, api, base, token, onOpenUser, onOpenComments, onPatch,
 
 // ---------- composer ----------
 const MAX_IMAGES = 4;
+const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 function Composer({ api, user, onPosted }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
@@ -130,7 +131,8 @@ function Composer({ api, user, onPosted }) {
     setError('');
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, MAX_IMAGES - photos.length), quality: 0.8,
+        mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, MAX_IMAGES - photos.length),
+        quality: 1, // no on-device recompression: it fails on some phones ("Uri lacks 'file' scheme"); the server re-encodes instead
       });
       if (!result.canceled) setPhotos((old) => [...old, ...result.assets].slice(0, MAX_IMAGES));
     } catch (e) { setError(e.message); }
@@ -149,11 +151,11 @@ function Composer({ api, user, onPosted }) {
           if (Platform.OS === 'web') {
             let file = ph.file;
             if (!file) { const blob = await (await fetch(ph.uri)).blob(); file = new globalThis.File([blob], ph.fileName || `post_${i}.jpg`, { type: blob.type || 'image/jpeg' }); }
-            if (file.size > 5 * 1024 * 1024) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
+            if (file.size > MAX_IMAGE_BYTES) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
             form.append('images', file, file.name);
           } else {
             const nativeFile = new File(ph.uri);
-            if (nativeFile.size > 5 * 1024 * 1024) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
+            if (nativeFile.size > MAX_IMAGE_BYTES) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
             form.append('images', nativeFile, ph.fileName || `post_${i}.jpg`);
           }
         }

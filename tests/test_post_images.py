@@ -87,3 +87,12 @@ def test_wrong_post_id_and_delete_removes_files(env):
     assert c.delete(f"/api/posts/{post['id']}/", headers=h('bob')).status_code == 403
     assert c.delete(f"/api/posts/{post['id']}/", headers=h('ann')).status_code == 204
     assert len(list(folder().glob('*.png'))) == before   # the file is removed with the post
+
+
+def test_large_photo_accepted_for_posts(env):
+    c, h = env
+    big = io.BytesIO()
+    Image.effect_noise((1800, 1800), 90).convert('RGB').save(big, format='PNG')   # incompressible noise, > 5 MB
+    assert len(big.getvalue()) > 5 * 1024 * 1024
+    r = c.post('/api/posts/media/', data={'body': 'big'}, files=[('images', ('big.png', big.getvalue(), 'image/png'))], headers=h('ann'))
+    assert r.status_code == 201, r.text
