@@ -1,0 +1,9 @@
+expo.modules.permissionchecker.permission-checker-pngs-0 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\generated\res\pngs\release
+expo.modules.permissionchecker.permission-checker-updated_navigation_xml-1 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\generated\updated_navigation_xml\release
+expo.modules.permissionchecker.permission-checker-mergeReleaseResources-2 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+expo.modules.permissionchecker.permission-checker-mergeReleaseResources-3 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+expo.modules.permissionchecker.permission-checker-release-4 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\intermediates\merged_res\release\mergeReleaseResources
+expo.modules.permissionchecker.permission-checker-release-5 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\build\intermediates\packaged_res\release\packageReleaseResources
+expo.modules.permissionchecker.permission-checker-main-6 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\src\main\res
+expo.modules.permissionchecker.permission-checker-release-7 C:\Users\aszas\Downloads\Telegram Desktop\wardnet\wardnet\mobile\modules\permission-checker\android\src\release\res
+gradleHome-0 C:\Users\aszas\.gradle
