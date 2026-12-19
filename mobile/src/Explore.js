@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, heatColor, mix, s, withAlpha } from './styles';
-import HeatBar from './HeatBar';
+import { C, mix, s, withAlpha } from './styles';
+import { SeverityBadge } from './Severity';
 import { PhotoCarousel, PrivatePhoto } from './Photos';
 import { ReportEngage } from './ReportEngage';
 import { colors } from './theme';
@@ -35,7 +35,7 @@ function normalize(alerts, reports) {
   }));
   const r = reports.map((x) => ({
     key: `r${x.id}`, kind: 'report', id: x.id, platform: (x.platform || 'other').toLowerCase(),
-    title: x.scam_type, target: x.target, description: x.description, heat: x.heat, photos: x.screenshots || [], likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
+    title: x.scam_type, target: x.target, description: x.description, severity: x.severity, photos: x.screenshots || [], likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
   }));
   return [...a, ...r].sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
 }
@@ -132,13 +132,10 @@ function Tile({ item, w, h, base, token, index, onPress }) {
         <View style={{ position: 'absolute', top: 7, right: 7 }}>
           <Ionicons name={reel ? 'play' : item.kind === 'alert' ? 'warning' : 'shield-checkmark'} size={15} color={colors.text} />
         </View>
-        {item.kind === 'alert' && !!item.level && (
-          <View style={{ position: 'absolute', top: 7, left: 7, backgroundColor: heatColor(item.level), borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ color: colors.bg, fontSize: 9, fontWeight: '800' }}>{item.level}</Text>
+        {!!(item.kind === 'alert' ? item.level : item.severity) && (
+          <View style={{ position: 'absolute', top: 7, left: 7 }}>
+            <SeverityBadge level={item.kind === 'alert' ? item.level : item.severity} size="sm" short />
           </View>
-        )}
-        {item.kind === 'report' && !!item.heat && (
-          <View style={{ position: 'absolute', top: 7, left: 7 }}><HeatBar heat={item.heat} flameOnly /></View>
         )}
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 7, backgroundColor: C.scrim }}>
           <Text numberOfLines={reel ? 3 : 2} style={{ color: colors.text, fontWeight: '800', fontSize: reel ? 14 : 11.5 }}>{item.title}</Text>
@@ -198,11 +195,7 @@ function PostCard({ item, api, base, token }) {
           <Text style={{ color: C.text, fontWeight: '800', fontSize: 14 }}>{isAlert ? 'wardnet.security' : 'verified.report'}</Text>
           <Text style={{ color: C.muted, fontSize: 11 }}>{t(`platform.${item.platform}`)} · {dateOf(item)}</Text>
         </View>
-        {isAlert && !!item.level && (
-          <View style={{ backgroundColor: heatColor(item.level), borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 }}>
-            <Text style={{ color: colors.bg, fontSize: 10, fontWeight: '800' }}>{item.level}</Text>
-          </View>
-        )}
+        {isAlert && !!item.level && <SeverityBadge level={item.level} />}
       </View>
       {item.photos?.length ? <PhotoCarousel photos={item.photos} base={base} token={token} /> : (
       <View style={{ width: '100%', aspectRatio: 1, backgroundColor: toneFor(item), overflow: 'hidden', justifyContent: 'flex-end' }}>
@@ -224,7 +217,7 @@ function PostCard({ item, api, base, token }) {
         <View style={{ flex: 1 }} />
         {isAlert && <><Ionicons name="people-outline" size={15} color={C.muted} /><Text style={{ color: C.muted, fontSize: 12, marginLeft: 5 }}>{item.count ?? 0}</Text></>}
       </View>
-      {!isAlert && !!item.heat && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}><HeatBar heat={item.heat} /></View>}
+      {!isAlert && !!item.severity && <View style={{ paddingHorizontal: 12, paddingTop: 10 }}><SeverityBadge level={item.severity} /></View>}
       <Pressable onPress={() => setExpanded((v) => !v)} style={{ paddingHorizontal: 14, paddingTop: 8 }}>
         <Text style={{ color: C.text, fontSize: 14, lineHeight: 20 }} numberOfLines={expanded ? undefined : 3}>
           <Text style={{ fontWeight: '800' }}>{item.target}  </Text>{item.description}

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { colors, fonts, lightColors } from './theme';
 import { ATTACKS, CITIES } from './attackData';
+import { severityColor } from './Severity';
 
 const W = 1000, H = 500;
 const proj = ([lon, lat]) => [((lon + 180) / 360) * W, ((84 - lat) / 142) * H]; // lat 84 .. -58
@@ -40,10 +41,10 @@ const DOTS = (() => {
   return out;
 })();
 
-const SEV = { HIGH: colors.heat.high, MEDIUM: colors.heat.medium, LOW: colors.heat.low, BLOCKED: colors.neon };
+const SEV = { HIGH: severityColor('HIGH'), MEDIUM: severityColor('MEDIUM'), LOW: severityColor('LOW'), BLOCKED: colors.neon };
 
 const CSS = `
-:root{--bg:${colors.bg};--surface:${colors.surface};--line:${colors.line};--neon:${colors.neon};--heat-low:${colors.heat.low};--heat-medium:${colors.heat.medium};--heat-high:${colors.heat.high}}
+:root{--bg:${colors.bg};--surface:${colors.surface};--line:${colors.line};--neon:${colors.neon};--sev-low:${severityColor('LOW')};--sev-medium:${severityColor('MEDIUM')};--sev-high:${severityColor('HIGH')}}
 @keyframes wn-flow{to{stroke-dashoffset:-60}}
 @keyframes wn-ping{0%{transform:scale(1);opacity:.8}100%{transform:scale(4);opacity:0}}
 @keyframes wn-pulse{0%,100%{opacity:1}50%{opacity:.35}}

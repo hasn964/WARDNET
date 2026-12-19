@@ -18,14 +18,6 @@ export const mix = (a, b, t) => {
 // Room to leave at the bottom of scroll views so the floating tab bar doesn't cover content
 export const TAB_BAR_SPACE = 104;
 
-/** Danger-level colour for a threat level / priority label (LOW, MEDIUM, HIGH, CRITICAL). */
-export const heatColor = (level) => {
-  const l = String(level || '').toUpperCase();
-  if (l === 'LOW') return C.heat.low;
-  if (l === 'MEDIUM') return C.heat.medium;
-  return C.heat.high; // HIGH, CRITICAL
-};
-
 // A fresh object per call (never mutated) so a frozen style object can't break theme switching.
 export const getCardShadow = () => Platform.select({
   web: { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(10,26,17,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' },

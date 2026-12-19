@@ -11,6 +11,7 @@ import { AccentFill } from './ui';
 import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
 import { FadeIn, ScalePress, stagger } from './motion';
+import { SeverityBadge } from './Severity';
 
 const PAGE = 20;
 
@@ -31,12 +32,6 @@ export function UserAvatar({ name = '?', size = 40, official = false }) {
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: official ? C.accent : C.line, alignItems: 'center', justifyContent: 'center' }}>
     {official ? <Ionicons name="shield-checkmark" size={size * 0.55} color={C.onAccent} />
       : <Text style={{ color: C.text, fontWeight: '800', fontSize: size * 0.42 }}>{(name[0] || '?').toUpperCase()}</Text>}
-  </View>;
-}
-
-function Chip({ text, filled = true }) {
-  return <View style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, marginLeft: 8, backgroundColor: filled ? C.accent : 'transparent', borderWidth: filled ? 0 : 1, borderColor: C.line }}>
-    <Text style={{ color: filled ? C.onAccent : C.muted, fontSize: 10, fontWeight: '800', letterSpacing: 0.6 }}>{text}</Text>
   </View>;
 }
 
@@ -93,7 +88,7 @@ function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved })
           <Text style={{ color: C.muted, fontSize: 14, marginLeft: 6, flexShrink: 1 }} numberOfLines={1}>@{post.author.username}</Text>
         </Pressable>
         <Text style={{ color: C.muted, fontSize: 14 }}> · {timeAgo(post.created_at, t)}</Text>
-        {official && <Chip text={post.alert.threat_level} filled={false} />}
+        {official && <SeverityBadge level={post.alert.threat_level} size="sm" style={{ marginLeft: 8 }} />}
         <View style={{ flex: 1 }} />
         {post.can_delete && <Pressable onPress={remove} hitSlop={10} accessibilityLabel={t('soc.delete')}><Ionicons name="trash-outline" size={17} color={C.muted} /></Pressable>}
       </View>

@@ -123,6 +123,9 @@ const en = {
   'about.version': 'Version {v}',
 
   // Permission Checker
+  'sev.label': 'Severity level', 'sev.choose': 'Choose a severity level',
+  'sev.CRITICAL': 'Critical', 'sev.HIGH': 'High', 'sev.MEDIUM': 'Medium', 'sev.LOW': 'Low', 'sev.INFORMATIONAL': 'Informational',
+  'sev.short.CRITICAL': 'Critical', 'sev.short.HIGH': 'High', 'sev.short.MEDIUM': 'Medium', 'sev.short.LOW': 'Low', 'sev.short.INFORMATIONAL': 'Info',
   'nav.staysafe': 'Stay Safe',
   'ss.sub': 'Simple tools and habits that keep your phone and accounts safe.',
   'ss.back': 'Back to Stay Safe', 'ss.openChecker': 'Open the Permissions Checker',
@@ -314,6 +317,9 @@ const ar = {
   'about.version': 'الإصدار {v}',
 
   // Permission Checker
+  'sev.label': 'مستوى الخطورة', 'sev.choose': 'اختر مستوى الخطورة',
+  'sev.CRITICAL': 'حرج', 'sev.HIGH': 'عالٍ', 'sev.MEDIUM': 'متوسط', 'sev.LOW': 'منخفض', 'sev.INFORMATIONAL': 'معلوماتي',
+  'sev.short.CRITICAL': 'حرج', 'sev.short.HIGH': 'عالٍ', 'sev.short.MEDIUM': 'متوسط', 'sev.short.LOW': 'منخفض', 'sev.short.INFORMATIONAL': 'معلومة',
   'nav.staysafe': 'ابقَ آمنًا',
   'ss.sub': 'أدوات وعادات بسيطة تحمي هاتفك وحساباتك.',
   'ss.back': 'العودة إلى ابقَ آمنًا', 'ss.openChecker': 'افتح فاحص الصلاحيات',

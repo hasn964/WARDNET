@@ -25,6 +25,7 @@ from .database import get_db
 from .social import router as social_router, create_official_post
 from .report_social import router as report_social_router, engagement
 from .guides import router as guides_router
+from .severity import severity_of
 from .twilio_verify import start_verification, check_verification
 from .files import folder, save_evidence, delete_evidence
 
@@ -305,7 +306,7 @@ def report_dict(
         "scam_type": report.scam_type,
         "description": report.description,
         "status": report.status,
-        "heat": report.heat,
+        "severity": severity_of(report),
         "created_at": (
             report.created_at.isoformat()
         ),
@@ -732,7 +733,8 @@ def review_report(
         )
 
     report.status = data.status
-    report.heat = data.heat if data.status == "VERIFIED" else None
+    report.severity = data.severity if data.status == "VERIFIED" else None
+    report.heat = None  # legacy column: the severity level replaces it
     report.admin_note = data.reason.strip()
     report.reviewed_by = admin.id
     report.reviewed_at = utcnow()
@@ -1087,7 +1089,7 @@ def public_feed(
             "scam_type": report.scam_type,
             "description": report.description,
             "status": "VERIFIED",
-            "heat": report.heat,
+            "severity": severity_of(report),
             **stats[report.id],
             "created_at": report.created_at.isoformat(),
             "screenshots": [
