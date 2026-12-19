@@ -24,6 +24,7 @@ from sqlalchemy.orm import Session, selectinload
 from .database import get_db
 from .social import router as social_router, create_official_post
 from .report_social import router as report_social_router, engagement
+from .guides import router as guides_router
 from .twilio_verify import start_verification, check_verification
 from .files import folder, save_evidence, delete_evidence
 
@@ -111,6 +112,7 @@ app.add_middleware(
 
 app.include_router(social_router)
 app.include_router(report_social_router)
+app.include_router(guides_router)
 
 
 # ==========================================

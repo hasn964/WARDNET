@@ -10,6 +10,7 @@ import { FadeIn, stagger } from '../motion';
 
 const FEATURES = [
   { key: 'tips',    icon: 'bulb-outline',             title: 'ss.tips.title',    sub: 'ss.tips.card' },
+  { key: 'guides',  icon: 'apps-outline',             title: 'ss.guides.title',  sub: 'ss.guides.card' },
   { key: 'checker', icon: 'shield-checkmark-outline', title: 'pc.title',         sub: 'ss.checker.card' },
 ];
 

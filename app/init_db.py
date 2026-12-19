@@ -26,4 +26,7 @@ if __name__ == '__main__':
         for a in db.scalars(select(OfficialAlert)):
             if a.id not in have:
                 db.add(Post(user_id=a.created_by, kind='OFFICIAL', alert_id=a.id, body=a.description, created_at=a.created_at))
+    from .guides import seed_guides
+    with SessionLocal() as db:
+        seed_guides(db)  # one example guide (Telegram) on first run
     print('WardNet PostgreSQL tables are ready.')

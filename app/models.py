@@ -132,3 +132,28 @@ class ReportComment(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='RESTRICT'), index=True)
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class AppGuide(Base):
+    """A "Secure Your Apps" guide (e.g. Telegram). Managed by admins, shown in the Stay Safe screen."""
+    __tablename__ = 'app_guides'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    logo_url: Mapped[str | None] = mapped_column(String(500), nullable=True)   # pasted link
+    logo_key: Mapped[str | None] = mapped_column(String(80), nullable=True)    # uploaded file (guide_logos/)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default='true')
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default='0')
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+    steps: Mapped[list['AppGuideStep']] = relationship(
+        back_populates='guide', cascade='all, delete-orphan', order_by='AppGuideStep.position')
+
+
+class AppGuideStep(Base):
+    __tablename__ = 'app_guide_steps'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    guide_id: Mapped[int] = mapped_column(ForeignKey('app_guides.id', ondelete='CASCADE'), index=True)
+    position: Mapped[int] = mapped_column(Integer)  # 1-based order inside the guide
+    title: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guide: Mapped['AppGuide'] = relationship(back_populates='steps')
