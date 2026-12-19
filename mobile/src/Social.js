@@ -12,6 +12,7 @@ import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
 import { FadeIn, ScalePress, stagger } from './motion';
 import { SeverityBadge } from './Severity';
+import { CommentsSheet } from './ReportEngage';
 
 const PAGE = 20;
 
@@ -155,47 +156,8 @@ function ModalHeader({ title, onClose }) {
 }
 
 function CommentsModal({ post, api, onClose, onCount }) {
-  const { t } = usePrefs();
-  const [items, setItems] = useState(null);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  useEffect(() => { api(`/api/posts/${post.id}/comments/`).then(setItems).catch((e) => { setItems([]); setError(e.message); }); }, [api, post.id]);
-  const send = async () => {
-    setBusy(true); setError('');
-    try { const c = await api(`/api/posts/${post.id}/comments/`, { method: 'POST', body: { body: text.trim() } }); setItems((v) => [...v, c]); setText(''); onCount(post.id, 1); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
-  const remove = (c) => confirmAction(t('soc.deleteC'), t('soc.delete'), async () => {
-    try { await api(`/api/comments/${c.id}/`, { method: 'DELETE' }); setItems((v) => v.filter((x) => x.id !== c.id)); onCount(post.id, -1); } catch (e) { /* ignore */ }
-  });
-  return <Modal visible animationType="slide" onRequestClose={onClose}>
-    <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <ModalHeader title={t('soc.comments')} onClose={onClose} />
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {items === null ? <ActivityIndicator color={C.accent} style={{ marginTop: 30 }} /> :
-          <FlatList data={items} keyExtractor={(c) => String(c.id)} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}
-            ListEmptyComponent={<Text style={[s.muted, { textAlign: 'center', marginTop: 40 }]}>{t('soc.noComments')}</Text>}
-            renderItem={({ item }) => <View style={{ flexDirection: 'row', padding: 14 }}>
-              <UserAvatar name={item.author.username} size={34} />
-              <View style={{ flex: 1, marginLeft: 10 }}>
-                <Text><Text style={s.strong}>{item.author.username}</Text><Text style={s.small}>  {timeAgo(item.created_at, t)}</Text></Text>
-                <Text style={[s.text, { marginTop: 2 }]}>{item.body}</Text>
-              </View>
-              {item.can_delete && <Pressable onPress={() => remove(item)} hitSlop={10}><Ionicons name="trash-outline" size={18} color={C.muted} /></Pressable>}
-            </View>} />}
-        {!!error && <Text style={[s.warning, { paddingHorizontal: 14 }]}>{error}</Text>}
-        <View style={{ flexDirection: 'row', alignItems: 'center', padding: 10, borderTopWidth: 1, borderTopColor: C.line }}>
-          <TextInput value={text} onChangeText={setText} placeholder={t('soc.addComment')} placeholderTextColor={C.muted} maxLength={500} multiline
-            style={{ flex: 1, color: C.text, paddingHorizontal: 16, paddingVertical: 9, borderRadius: 20, borderWidth: 1, borderColor: C.line, maxHeight: 100 }} />
-          <Pressable onPress={send} disabled={busy || !text.trim()} accessibilityLabel={t('soc.send')}
-            style={{ width: 42, height: 42, borderRadius: 21, marginLeft: 8, backgroundColor: C.accent, alignItems: 'center', justifyContent: 'center', opacity: busy || !text.trim() ? 0.45 : 1 }}>
-            <Ionicons name="send" size={18} color={C.onAccent} />
-          </Pressable>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  </Modal>;
+  return <CommentsSheet api={api} listUrl={`/api/posts/${post.id}/comments/`} deleteUrl={(c) => `/api/comments/${c.id}/`}
+    onClose={onClose} onCount={(d) => onCount(post.id, d)} />;
 }
 
 function PersonRow({ person, api, onOpen }) {
