@@ -1,6 +1,6 @@
 # Permission Checker (Android only, read-only)
 
-New "Checker" tab. It lists installed apps, shows which permissions each one has been GRANTED,
+New "Stay Safe" tab (hub with Security Tips and the Permission Checker). It lists installed apps, shows which permissions each one has been GRANTED,
 flags risky ones, and opens Android's own App-info screen so the user can remove permissions.
 It never grants, revokes or edits anything, there is no backend call, and all data stays on the phone.
 
@@ -8,8 +8,9 @@ It never grants, revokes or edits anything, there is no backend call, and all da
 - `modules/permission-checker/` local Expo native module (Kotlin) + `index.ts` wrapper
 - `plugins/withQueryAllPackages.js` config plugin that adds `QUERY_ALL_PACKAGES` (Android only)
 - `src/permissionRisk.ts` risk rules (High / Medium) and the High risk / Check / Normal score
-- `src/PermissionChecker.js` home list + app details screen
-- `src/i18n.js` keys `nav.checker` and `pc.*` (English and Arabic, RTL-aware layout)
+- `src/StaySafe/PermissionChecker.js` home list + app details screen
+- `src/StaySafe/` hub (`index.js`, `StaySafeHub.js`), `SecurityTips.js`, `tipsData.js`
+- `src/i18n.js` keys `nav.staysafe`, `ss.*`, `tips.*` and `pc.*` (English and Arabic, RTL-aware layout)
 - `eas.json` build profiles (`expo-dev-client` is added only when you make a dev build)
 
 ## Run it (it does NOT work in Expo Go)
@@ -46,7 +47,7 @@ Google may reject the declaration if the main purpose of the app is not device s
 - Some manufacturer builds hide AppOps or notification-listener data; those items may be missing.
 
 ## Test checklist on a phone
-- [ ] Tab "Checker" appears; in Expo Go it shows "Development build needed".
+- [ ] Tab "Stay Safe" appears with two cards; Permissions Checker opens the scan; in Expo Go it shows "Development build needed".
 - [ ] Scan lists your apps with icons; counts add up to the number scanned.
 - [ ] An app with SMS, accessibility or overlay access is HIGH RISK and sorted first.
 - [ ] Details screen shows colored permissions with one-line explanations.

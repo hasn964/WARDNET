@@ -21,7 +21,7 @@ import PillTabBar, { TAB_BAR_HEIGHT } from './src/PillTabBar';
 import ExploreScreen, { PostViewer } from './src/Explore';
 import CreateReport from './src/CreateReport';
 import PhoneVerify from './src/PhoneVerify';
-import PermissionChecker from './src/PermissionChecker';
+import StaySafe from './src/StaySafe';
 import Intro from './src/Intro';
 import SocialFeed, { MyPageButton } from './src/Social';
 import SettingsScreen, { Avatar, ProfileScreen } from './src/Settings';
@@ -35,7 +35,7 @@ const NAV = [
   {key:'feed',     icon:'home-outline',          activeIcon:'home'},
   {key:'search',   icon:'search-outline',        activeIcon:'search'},
   {key:'create',   icon:'add-circle-outline',    activeIcon:'add-circle'},
-  {key:'checker',  icon:'shield-checkmark-outline', activeIcon:'shield-checkmark'},
+  {key:'staysafe', icon:'shield-checkmark-outline', activeIcon:'shield-checkmark'},
   {key:'profile',  icon:'person-outline',        activeIcon:'person'},
   {key:'settings', icon:'settings-outline',      activeIcon:'settings'},
 ];
@@ -373,7 +373,7 @@ function MainApp(){
       case 'search': return <ExploreScreen api={api} base={base} token={token} onOpenPosts={(items,start)=>setPosts({items,start})}/>;
       case 'create': return <CreateReport api={api} onDone={()=>{setMineKey(k=>k+1);setPage('profile');}}/>;
       case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
-      case 'checker': return <PermissionChecker/>;
+      case 'staysafe': return <StaySafe/>;
       case 'admin': return user.role==='ADMIN'?<AdminScreen api={api} base={base} token={token}/>:null;
       default: return <SettingsScreen user={user} avatar={avatar} onAvatar={setAvatar} onLogout={logout} onAdmin={()=>setPage('admin')}/>;
     }
