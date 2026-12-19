@@ -362,10 +362,10 @@ function MainApp(){
 
   function renderPage(key){
     switch(key){
-      case 'feed': return <SocialFeed api={api} user={user}/>;
+      case 'feed': return <SocialFeed api={api} user={user} base={base} token={token}/>;
       case 'search': return <ExploreScreen api={api} base={base} token={token} onOpenPosts={(items,start)=>setPosts({items,start})}/>;
       case 'create': return <CreateReport api={api} onDone={()=>{setMineKey(k=>k+1);setPage('profile');}}/>;
-      case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
+      case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user} base={base} token={token}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
       case 'staysafe': return <StaySafe api={api} base={base} user={user}/>;
       case 'admin': return user.role==='ADMIN'?<AdminScreen api={api} base={base} token={token}/>:null;
       default: return <SettingsScreen user={user} avatar={avatar} onAvatar={setAvatar} onLogout={logout} onAdmin={()=>setPage('admin')}/>;

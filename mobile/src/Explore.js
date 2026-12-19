@@ -30,7 +30,7 @@ const dateOf = (item) => (item.created_at ? new Date(item.created_at).toLocaleDa
 function normalize(posts) {
   return posts.filter((x) => x.kind === 'USER').map((x) => ({
     key: `p${x.id}`, kind: 'post', id: x.id, platform: 'other',
-    title: x.body, target: `@${x.author?.username || ''}`, description: x.body,
+    title: x.body, target: `@${x.author?.username || ''}`, description: x.body, photos: x.images || [],
     likes: x.likes_count, liked: x.liked_by_me, comments: x.comments_count, created_at: x.created_at,
   })).sort((p, q) => (q.created_at || '').localeCompare(p.created_at || ''));
 }

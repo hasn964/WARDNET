@@ -98,6 +98,15 @@ class Post(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     __table_args__ = (CheckConstraint("kind IN ('USER','OFFICIAL')", name='post_kind_allowed'),)
 
+class PostImage(Base):
+    """A picture attached to a member post (stored re-encoded, EXIF stripped; shown to signed-in users only)."""
+    __tablename__ = 'post_images'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), index=True)
+    storage_key: Mapped[str] = mapped_column(String(100), unique=True)
+    mime_type: Mapped[str] = mapped_column(String(40))
+    size_bytes: Mapped[int] = mapped_column(Integer)
+
 class Comment(Base):
     __tablename__ = 'comments'
     id: Mapped[int] = mapped_column(primary_key=True)

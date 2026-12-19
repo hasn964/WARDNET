@@ -15,9 +15,10 @@ def folder() -> Path:
     path.mkdir(parents=True, exist_ok=True)
     return path
 
-async def save_evidence(files: list[UploadFile]) -> list[tuple[str,str,int]]:
-    if len(files) > MAX_IMAGES:
-        raise HTTPException(400, 'Maximum 3 screenshots per report')
+async def save_evidence(files: list[UploadFile], max_images: int = MAX_IMAGES,
+                        limit_msg: str = 'Maximum 3 screenshots per report') -> list[tuple[str,str,int]]:
+    if len(files) > max_images:
+        raise HTTPException(400, limit_msg)
     saved = []
     try:
         for f in files:

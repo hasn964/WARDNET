@@ -23,3 +23,10 @@ The old "Heat Bar" (1–10 flame scale) was replaced by five cybersecurity sever
 - `mobile/src/Severity.js` exports `SEVERITIES`, `severityColor`, `SeverityBadge` and `SeveritySelect` (dropdown).
 - Used in the admin verify form and alert form, verified report cards, Search grid/feed, alert pills and official posts.
 - Labels live in `i18n.js` under `sev.*` (English and Arabic).
+
+# Post images
+
+Member posts can carry up to 4 pictures (PNG/JPEG/WEBP, 5 MB each, re-encoded without EXIF).
+- `POST /api/posts/media/` (multipart: `body`, `images`) creates a post with pictures; the text may be empty if there is at least one picture. `POST /api/posts/` (JSON) still creates text-only posts.
+- Posts now include `images: [{id, url}]`; `GET /api/posts/{id}/images/{image_id}/` serves a picture to signed-in users only.
+- Deleting a post deletes its picture files. New table `post_images` is created by `python -m app.init_db`.

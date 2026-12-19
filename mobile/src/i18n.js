@@ -19,6 +19,7 @@ const en = {
   // Social
   'soc.home': 'Home', 'soc.forYou': 'For you', 'soc.followingTab': 'Following', 'soc.followingBtn': 'Following', 'soc.follow': 'Follow',
   'soc.followers': 'Followers', 'soc.posts': 'Posts', 'soc.official': 'OFFICIAL', 'soc.compose': "What's on your mind?",
+  'soc.addPhoto': 'Add photos', 'soc.removePhoto': 'Remove photo', 'soc.imgTooBig': 'Photo {n} is larger than 5 MB.',
   'soc.post': 'Post', 'soc.cancel': 'Cancel', 'soc.like': 'Like', 'soc.comments': 'Comments', 'soc.addComment': 'Add a comment…', 'soc.send': 'Send',
   'soc.noComments': 'No comments yet. Start the conversation.', 'soc.delete': 'Delete', 'soc.deleteQ': 'Delete this post?', 'soc.deleteC': 'Delete this comment?',
   'soc.empty': 'No posts yet', 'soc.emptySub': 'Be the first to post, or wait for official alerts from WardNet.',
@@ -218,6 +219,7 @@ const ar = {
   // التواصل
   'soc.home': 'الرئيسية', 'soc.forYou': 'لك', 'soc.followingTab': 'يتابع', 'soc.followingBtn': 'تتابعه', 'soc.follow': 'متابعة',
   'soc.followers': 'المتابعون', 'soc.posts': 'المنشورات', 'soc.official': 'رسمي', 'soc.compose': 'بماذا تفكر؟',
+  'soc.addPhoto': 'إضافة صور', 'soc.removePhoto': 'إزالة الصورة', 'soc.imgTooBig': 'الصورة {n} أكبر من 5 ميغابايت.',
   'soc.post': 'نشر', 'soc.cancel': 'إلغاء', 'soc.like': 'إعجاب', 'soc.comments': 'التعليقات', 'soc.addComment': 'أضف تعليقاً…', 'soc.send': 'إرسال',
   'soc.noComments': 'لا توجد تعليقات بعد. ابدأ النقاش.', 'soc.delete': 'حذف', 'soc.deleteQ': 'حذف هذا المنشور؟', 'soc.deleteC': 'حذف هذا التعليق؟',
   'soc.empty': 'لا توجد منشورات بعد', 'soc.emptySub': 'كن أول من ينشر، أو انتظر التنبيهات الرسمية من WardNet.',

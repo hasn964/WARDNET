@@ -2,10 +2,12 @@
 // Official alerts arrive in the same feed as posts with an OFFICIAL tag (created by the server when an admin publishes one).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Share, View,
+  ActivityIndicator, Alert, FlatList, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, Share, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
+import { File } from 'expo-file-system';
 import { C, s, withAlpha } from './styles';
 import { AccentFill } from './ui';
 import { Text, TextInput } from './text';
@@ -13,6 +15,7 @@ import { usePrefs } from './prefs';
 import { FadeIn, ScalePress, stagger } from './motion';
 import { SeverityBadge } from './Severity';
 import { CommentsSheet } from './ReportEngage';
+import { PhotoCarousel } from './Photos';
 
 const PAGE = 20;
 
@@ -52,7 +55,7 @@ export function FollowButton({ api, userId, following, onChange, compact = false
 }
 
 // ---------- one post ----------
-function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved }) {
+function PostCard({ post, api, base, token, onOpenUser, onOpenComments, onPatch, onRemoved }) {
   const { t } = usePrefs();
   const official = post.kind === 'OFFICIAL';
   const [expanded, setExpanded] = useState(false);
@@ -98,7 +101,10 @@ function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved })
         <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{post.alert.title}</Text>
         <Text style={[s.small, { marginTop: 3 }]}>{post.alert.platform ? t(`platform.${post.alert.platform}`) : ''} · {post.alert.target}</Text>
       </View>}
-      <Text style={[s.text, { marginTop: official ? 6 : 2, fontSize: 15, lineHeight: 21 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>
+      {!!post.body && <Text style={[s.text, { marginTop: official ? 6 : 2, fontSize: 15, lineHeight: 21 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>}
+      {!!post.images?.length && <View style={{ marginTop: 10, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: C.line }}>
+        <PhotoCarousel photos={post.images} base={base} token={token} />
+      </View>}
       {long && <Pressable onPress={() => setExpanded(true)}><Text style={{ color: C.accent, marginTop: 2 }}>{t('feed.more')}</Text></Pressable>}
 
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, maxWidth: 380 }}>
@@ -111,17 +117,52 @@ function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved })
 }
 
 // ---------- composer ----------
+const MAX_IMAGES = 4;
 function Composer({ api, user, onPosted }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [photos, setPhotos] = useState([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const reset = () => { setOpen(false); setText(''); setPhotos([]); setError(''); };
+  const pick = async () => {
+    setError('');
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'], allowsMultipleSelection: true, selectionLimit: Math.max(1, MAX_IMAGES - photos.length), quality: 0.8,
+      });
+      if (!result.canceled) setPhotos((old) => [...old, ...result.assets].slice(0, MAX_IMAGES));
+    } catch (e) { setError(e.message); }
+  };
   const submit = async () => {
     setBusy(true); setError('');
-    try { const post = await api('/api/posts/', { method: 'POST', body: { body: text.trim() } }); setText(''); setOpen(false); onPosted(post); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
+    try {
+      let post;
+      if (!photos.length) {
+        post = await api('/api/posts/', { method: 'POST', body: { body: text.trim() } });
+      } else {
+        const form = new FormData();
+        form.append('body', text.trim());
+        for (let i = 0; i < photos.length; i++) {
+          const ph = photos[i];
+          if (Platform.OS === 'web') {
+            let file = ph.file;
+            if (!file) { const blob = await (await fetch(ph.uri)).blob(); file = new globalThis.File([blob], ph.fileName || `post_${i}.jpg`, { type: blob.type || 'image/jpeg' }); }
+            if (file.size > 5 * 1024 * 1024) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
+            form.append('images', file, file.name);
+          } else {
+            const nativeFile = new File(ph.uri);
+            if (nativeFile.size > 5 * 1024 * 1024) throw new Error(t('soc.imgTooBig', { n: i + 1 }));
+            form.append('images', nativeFile, ph.fileName || `post_${i}.jpg`);
+          }
+        }
+        post = await api('/api/posts/media/', { method: 'POST', body: form, multipart: true });
+      }
+      reset(); onPosted(post);
+    } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
+  const canPost = !busy && (!!text.trim() || photos.length > 0);
   if (!open) return <Pressable onPress={() => setOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
     <UserAvatar name={user.username} />
     <Text style={{ flex: 1, marginLeft: 12, color: C.muted, fontSize: 18 }}>{t('soc.compose')}</Text>
@@ -133,11 +174,24 @@ function Composer({ api, user, onPosted }) {
       <TextInput value={text} onChangeText={setText} multiline autoFocus maxLength={2000} placeholder={t('soc.compose')} placeholderTextColor={C.muted}
         style={{ flex: 1, marginLeft: 12, color: C.text, minHeight: 80, textAlignVertical: 'top', fontSize: 18 }} />
     </View>
+    {photos.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginLeft: 52 }}>
+      {photos.map((ph, i) => <View key={`${ph.uri}${i}`} style={{ marginRight: 8 }}>
+        <Image source={{ uri: ph.uri }} style={{ width: 86, height: 86, borderRadius: 12, backgroundColor: C.line }} />
+        <Pressable onPress={() => setPhotos((old) => old.filter((_, k) => k !== i))} hitSlop={8} accessibilityLabel={t('soc.removePhoto')}
+          style={{ position: 'absolute', top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="close" size={14} color="#fff" />
+        </Pressable>
+      </View>)}
+    </ScrollView>}
     {!!error && <Text style={s.warning}>{error}</Text>}
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
-      <Text style={[s.small, { flex: 1 }]}>{text.length}/2000</Text>
-      <Pressable onPress={() => { setOpen(false); setText(''); setError(''); }} style={{ padding: 10, marginRight: 6 }}><Text style={{ color: C.muted, fontWeight: '700' }}>{t('soc.cancel')}</Text></Pressable>
-      <Pressable onPress={submit} disabled={busy || !text.trim()} style={{ paddingHorizontal: 22, paddingVertical: 9, borderRadius: 999, overflow: 'hidden', opacity: busy || !text.trim() ? 0.45 : 1 }}>
+      <Pressable onPress={pick} disabled={busy || photos.length >= MAX_IMAGES} accessibilityLabel={t('soc.addPhoto')} hitSlop={8}
+        style={{ padding: 8, marginRight: 4, opacity: photos.length >= MAX_IMAGES ? 0.4 : 1 }}>
+        <Ionicons name="image-outline" size={24} color={C.accent} />
+      </Pressable>
+      <Text style={[s.small, { flex: 1 }]}>{text.length}/2000{photos.length ? `  ·  ${photos.length}/${MAX_IMAGES}` : ''}</Text>
+      <Pressable onPress={reset} style={{ padding: 10, marginRight: 6 }}><Text style={{ color: C.muted, fontWeight: '700' }}>{t('soc.cancel')}</Text></Pressable>
+      <Pressable onPress={submit} disabled={!canPost} style={{ paddingHorizontal: 22, paddingVertical: 9, borderRadius: 999, overflow: 'hidden', opacity: canPost ? 1 : 0.45 }}>
         <AccentFill />
         {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={{ color: C.onAccent, fontWeight: '800' }}>{t('soc.post')}</Text>}
       </Pressable>
@@ -200,7 +254,7 @@ function Stat({ value, label, onPress }) {
 }
 
 // A user's page: stats, follow button, tabs for posts / followers / following. Tapping a person pushes their page.
-function UserPageModal({ startId, api, onClose, onOpenComments, patchSignal }) {
+function UserPageModal({ startId, api, base, token, onClose, onOpenComments, patchSignal }) {
   const { t } = usePrefs();
   const [stack, setStack] = useState([startId]);
   const uid = stack[stack.length - 1];
@@ -255,7 +309,7 @@ function UserPageModal({ startId, api, onClose, onOpenComments, patchSignal }) {
           : <Text style={[s.muted, { textAlign: 'center', marginTop: 30 }]}>{tab === 'posts' ? t('soc.noPostsUser') : t('soc.noUsers')}</Text>}
         ListFooterComponent={hasMore && rows?.length ? <Pressable onPress={() => loadRows(rows[rows.length - 1].id)} style={{ padding: 16, alignItems: 'center' }}><Text style={{ color: C.accent, fontWeight: '700' }}>{t('soc.loadMore')}</Text></Pressable> : null}
         renderItem={({ item }) => tab === 'posts'
-          ? <PostCard post={item} api={api} onOpenUser={open} onOpenComments={onOpenComments} onPatch={patch}
+          ? <PostCard post={item} api={api} base={base} token={token} onOpenUser={open} onOpenComments={onOpenComments} onPatch={patch}
               onRemoved={(id) => { setRows((v) => v.filter((x) => x.id !== id)); loadCard(); }} />
           : <PersonRow person={item} api={api} onOpen={open} />} />
     </SafeAreaView>
@@ -263,7 +317,7 @@ function UserPageModal({ startId, api, onClose, onOpenComments, patchSignal }) {
 }
 
 // ---------- the home feed ----------
-export default function SocialFeed({ api, user }) {
+export default function SocialFeed({ api, user, base, token }) {
   const { t } = usePrefs();
   const [scope, setScope] = useState('all');
   const [posts, setPosts] = useState(null);
@@ -300,7 +354,7 @@ export default function SocialFeed({ api, user }) {
     {!!error && <Text style={[s.warning, { padding: 14 }]}>{error}</Text>}
     {posts === null ? <ActivityIndicator color={C.accent} style={{ marginTop: 30 }} />
       : posts.length ? posts.map((p, i) => <FadeIn key={p.id} delay={i < 8 ? stagger(i) : 0}>
-          <PostCard post={p} api={api} onOpenUser={setUserPage} onOpenComments={setCommentsFor} onPatch={patch}
+          <PostCard post={p} api={api} base={base} token={token} onOpenUser={setUserPage} onOpenComments={setCommentsFor} onPatch={patch}
             onRemoved={(id) => setPosts((v) => v.filter((x) => x.id !== id))} /></FadeIn>)
         : <View style={{ alignItems: 'center', padding: 36 }}>
             <Text style={s.strong}>{scope === 'all' ? t('soc.empty') : t('soc.emptyFollowing')}</Text>
@@ -313,13 +367,13 @@ export default function SocialFeed({ api, user }) {
 
     {commentsFor && <CommentsModal post={commentsFor} api={api} onClose={() => setCommentsFor(null)} onCount={bumpComments} />}
     {people && <PeopleModal api={api} onClose={() => setPeople(false)} onOpenUser={(id) => { setPeople(false); setUserPage(id); }} />}
-    {userPage != null && <UserPageModal startId={userPage} api={api} patchSignal={signal} onClose={() => { setUserPage(null); load(); }}
+    {userPage != null && <UserPageModal startId={userPage} api={api} base={base} token={token} patchSignal={signal} onClose={() => { setUserPage(null); load(); }}
       onOpenComments={(p) => { setUserPage(null); setCommentsFor(p); }} />}
   </View>;
 }
 
 // Button for the Profile tab: opens the signed-in user's own page
-export function MyPageButton({ api, user }) {
+export function MyPageButton({ api, user, base, token }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   return <View style={{ paddingHorizontal: 15, marginBottom: 6 }}>
@@ -327,6 +381,6 @@ export function MyPageButton({ api, user }) {
       <Text style={[s.buttonText, s.outlineText]}>{t('soc.myPage')}</Text>
       <Ionicons name="person-circle-outline" size={22} color={C.accent} />
     </Pressable>
-    {open && <UserPageModal startId={user.id} api={api} patchSignal={0} onClose={() => setOpen(false)} onOpenComments={() => setOpen(false)} />}
+    {open && <UserPageModal startId={user.id} api={api} base={base} token={token} patchSignal={0} onClose={() => setOpen(false)} onOpenComments={() => setOpen(false)} />}
   </View>;
 }

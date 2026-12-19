@@ -7,20 +7,23 @@ publishing admin's account is never exposed). Admins can remove any post/comment
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import AuditEvent, Comment, Follow, OfficialAlert, Post, PostLike, User, utcnow
+from .files import delete_evidence, folder, save_evidence
+from .models import AuditEvent, Comment, Follow, OfficialAlert, Post, PostImage, PostLike, User, utcnow
 from .security import current_user
 
 router = APIRouter()
 
 MAX_POSTS_PER_DAY = 30
 MAX_COMMENTS_PER_DAY = 200
+MAX_POST_IMAGES = 4
 OFFICIAL_NAME = 'wardnet.security'
 
 
@@ -47,6 +50,10 @@ def post_dicts(db: Session, me: User, posts: list[Post]):
     comments = dict(db.execute(select(Comment.post_id, func.count()).where(Comment.post_id.in_(ids)).group_by(Comment.post_id)).all())
     mine = set(db.scalars(select(PostLike.post_id).where(PostLike.user_id == me.id, PostLike.post_id.in_(ids))))
     users = {u.id: u for u in db.scalars(select(User).where(User.id.in_({p.user_id for p in posts})))}
+    images: dict[int, list] = {}
+    for im in db.scalars(select(PostImage).where(PostImage.post_id.in_(ids)).order_by(PostImage.id)):
+        if (folder() / im.storage_key).is_file():  # rows can outlive deleted files
+            images.setdefault(im.post_id, []).append({'id': im.id, 'url': f'/api/posts/{im.post_id}/images/{im.id}/'})
     alert_ids = [p.alert_id for p in posts if p.alert_id]
     alerts = {a.id: a for a in db.scalars(select(OfficialAlert).where(OfficialAlert.id.in_(alert_ids)))} if alert_ids else {}
     out = []
@@ -60,6 +67,7 @@ def post_dicts(db: Session, me: User, posts: list[Post]):
             'likes_count': likes.get(p.id, 0),
             'comments_count': comments.get(p.id, 0),
             'liked_by_me': p.id in mine,
+            'images': images.get(p.id, []),
             'can_delete': p.user_id == me.id and p.kind == 'USER' or me.role == 'ADMIN',
         }
         a = alerts.get(p.alert_id)
@@ -109,18 +117,56 @@ def feed(scope: Literal['all', 'following'] = 'all', before: int | None = None, 
     return _page(db, me, stmt, before, limit)
 
 
+def _check_can_post(db: Session, me: User):
+    since = utcnow() - timedelta(days=1)
+    if db.scalar(select(func.count()).select_from(Post).where(Post.user_id == me.id, Post.kind == 'USER', Post.created_at > since)) >= MAX_POSTS_PER_DAY:
+        raise HTTPException(429, 'Daily post limit reached')
+
+
 @router.post('/api/posts/', status_code=201)
 def create_post(data: PostIn, me: User = Depends(current_user), db: Session = Depends(get_db)):
     body = data.body.strip()
     if not body:
         raise HTTPException(400, 'Post cannot be empty')
-    since = utcnow() - timedelta(days=1)
-    if db.scalar(select(func.count()).select_from(Post).where(Post.user_id == me.id, Post.kind == 'USER', Post.created_at > since)) >= MAX_POSTS_PER_DAY:
-        raise HTTPException(429, 'Daily post limit reached')
+    _check_can_post(db, me)
     post = Post(user_id=me.id, kind='USER', body=body)
     db.add(post)
     db.commit()
     return post_dicts(db, me, [post])[0]
+
+
+@router.post('/api/posts/media/', status_code=201)
+async def create_post_with_images(body: str = Form('', max_length=2000), images: list[UploadFile] = File(default=[]),
+                                  me: User = Depends(current_user), db: Session = Depends(get_db)):
+    """Create a member post with up to 4 pictures (text may be empty when there is at least one picture)."""
+    body = body.strip()
+    if not body and not images:
+        raise HTTPException(400, 'Post cannot be empty')
+    _check_can_post(db, me)
+    saved = await save_evidence(images, MAX_POST_IMAGES, f'Maximum {MAX_POST_IMAGES} images per post')
+    try:
+        post = Post(user_id=me.id, kind='USER', body=body)
+        db.add(post)
+        db.flush()
+        for key, mime, size in saved:
+            db.add(PostImage(post_id=post.id, storage_key=key, mime_type=mime, size_bytes=size))
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_evidence([k for k, _, _ in saved])
+        raise
+    return post_dicts(db, me, [post])[0]
+
+
+@router.get('/api/posts/{post_id}/images/{image_id}/')
+def post_image(post_id: int, image_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    im = db.get(PostImage, image_id)
+    if im is None or im.post_id != post_id:
+        raise HTTPException(404, 'Image not found')
+    path = folder() / im.storage_key
+    if not path.is_file():
+        raise HTTPException(404, 'Image file missing')
+    return FileResponse(path, media_type=im.mime_type, headers={'Cache-Control': 'private, max-age=300', 'X-Content-Type-Options': 'nosniff'})
 
 
 @router.delete('/api/posts/{post_id}/', status_code=204)
@@ -131,8 +177,10 @@ def delete_post(post_id: int, me: User = Depends(current_user), db: Session = De
         raise HTTPException(403, 'You can only delete your own posts')
     if not own:
         _audit(db, me, 'DELETE_POST', 'post', post.id, f'Removed post by user {post.user_id} (kind {post.kind})')
+    keys = list(db.scalars(select(PostImage.storage_key).where(PostImage.post_id == post.id)))
     db.delete(post)
     db.commit()
+    delete_evidence(keys)
 
 
 @router.post('/api/posts/{post_id}/like/')
