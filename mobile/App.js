@@ -9,10 +9,10 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useFonts, SpaceGrotesk_400Regular, SpaceGrotesk_500Medium, SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from '@expo-google-fonts/jetbrains-mono';
 import { PressStart2P_400Regular } from '@expo-google-fonts/press-start-2p';
-import { C, s, TAB_BAR_SPACE, bgFor, heatColor, withAlpha } from './src/styles';
+import { C, s, TAB_BAR_SPACE, bgFor, withAlpha } from './src/styles';
 import { colors, fonts, radius } from './src/theme';
 import LoginBackdrop from './src/LoginBackdrop';
-import HeatBar from './src/HeatBar';
+import { SeverityBadge, SeveritySelect } from './src/Severity';
 import { PhotoCarousel } from './src/Photos';
 import { AccentFill, Wordmark } from './src/ui';
 import { Text, TextInput } from './src/text';
@@ -21,7 +21,7 @@ import PillTabBar, { TAB_BAR_HEIGHT } from './src/PillTabBar';
 import ExploreScreen, { PostViewer } from './src/Explore';
 import CreateReport from './src/CreateReport';
 import PhoneVerify from './src/PhoneVerify';
-import PermissionChecker from './src/PermissionChecker';
+import StaySafe from './src/StaySafe';
 import Intro from './src/Intro';
 import SocialFeed, { MyPageButton } from './src/Social';
 import SettingsScreen, { Avatar, ProfileScreen } from './src/Settings';
@@ -30,12 +30,11 @@ import { DEFAULT_API_URL, discoverServer, keys, loadSetting, saveSetting, reques
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-const LEVELS = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
 const NAV = [
   {key:'feed',     icon:'home-outline',          activeIcon:'home'},
   {key:'search',   icon:'search-outline',        activeIcon:'search'},
   {key:'create',   icon:'add-circle-outline',    activeIcon:'add-circle'},
-  {key:'checker',  icon:'shield-checkmark-outline', activeIcon:'shield-checkmark'},
+  {key:'staysafe', icon:'shield-checkmark-outline', activeIcon:'shield-checkmark'},
   {key:'profile',  icon:'person-outline',        activeIcon:'person'},
   {key:'settings', icon:'settings-outline',      activeIcon:'settings'},
 ];
@@ -89,12 +88,6 @@ function StrengthBar({password}) {
   </View>;
 }
 function ErrorMessage({message}) { return message ? <Text style={s.warning}>{message}</Text> : null; }
-// Heat (danger) level pill: low / medium / high use the semantic heat colours
-function Badge({text, level}) {
-  if(!level) return <View style={s.badge}><Text style={s.badgeText}>{text}</Text></View>;
-  const c=heatColor(level);
-  return <View style={[s.badge,{backgroundColor:withAlpha(c,0.14),borderWidth:1,borderColor:c}]}><Text style={[s.badgeText,{color:c}]}>{text}</Text></View>;
-}
 function Empty({title, subtitle}) { return <View style={{alignItems:'center', padding:30}}><Text style={s.strong}>{title}</Text><Text style={[s.muted,{textAlign:'center',marginTop:8}]}>{subtitle}</Text></View>; }
 // WardNet logo: a pixel-art shield with a check mark (same artwork as assets/logo.svg)
 const SHIELD=[[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0], [6, 0], [7, 0], [8, 0], [0, 1], [1, 1], [2, 1], [3, 1], [4, 1], [5, 1], [6, 1], [7, 1], [8, 1], [0, 2], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [0, 3], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [0, 4], [1, 4], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [1, 5], [2, 5], [3, 5], [4, 5], [5, 5], [6, 5], [7, 5], [1, 6], [2, 6], [3, 6], [4, 6], [5, 6], [6, 6], [7, 6], [2, 7], [3, 7], [4, 7], [5, 7], [6, 7], [3, 8], [4, 8], [5, 8], [4, 9]];
@@ -159,7 +152,7 @@ function AlertCard({item}) {
   const toggle=()=>{smooth();setExpanded(v=>!v);};
   const share=()=>Share.share({message:`WardNet — ${t('feed.verifiedAlert')}: ${item.title}\n${item.target}\n\n${item.description}`}).catch(()=>{});
   return <View style={s.post}><CardHeader hideName avatar="!" name="wardnet.security" subtitle={`${item.platform?t(`platform.${item.platform}`):'ALERT'} · ${t('feed.verifiedAlert')}`}
-    right={<Badge text={item.threat_level} level={item.threat_level}/>}/>
+    right={<SeverityBadge level={item.threat_level}/>}/>
     <View style={[s.deepCard,{aspectRatio:1,justifyContent:'flex-end'}]}>
       <Ionicons name="warning" size={230} color={withAlpha(colors.neon,0.10)} style={{position:'absolute',right:-40,top:-30}}/>
       <View style={{position:'absolute',top:-60,right:-60,width:190,height:190,borderRadius:95,backgroundColor:withAlpha(colors.neon,0.18)}}/>
@@ -190,7 +183,7 @@ function VerifiedReportCard({item}) {
     <Pressable onPress={()=>{smooth();setExpanded(v=>!v);}} style={[s.deepCard,{marginTop:2}]}>
       <Text style={{color:C.text,fontSize:18,fontWeight:'600',marginBottom:6}} numberOfLines={2}>{item.target}</Text>
       <Text style={s.onDeepText} numberOfLines={expanded?undefined:5}>{item.description}</Text>
-      {!!item.heat&&<View style={{marginTop:12}}><HeatBar heat={item.heat}/></View>}
+      {!!item.severity&&<View style={{marginTop:12}}><SeverityBadge level={item.severity}/></View>}
       <Text style={[s.onDeepText,{fontSize:10,opacity:0.6,marginTop:10,letterSpacing:0.5}]}>{item.created_at?dateText(item.created_at).toUpperCase():''}</Text>
     </Pressable>
   </View>;
@@ -205,7 +198,7 @@ function ReportCard({item,base,token,admin=false,onSelect}) {
     {!!item.screenshots?.length && <PhotoCarousel photos={item.screenshots} base={base} token={token}/>}
     <View style={{padding:15}}><Text style={s.strong}>{item.target}</Text>
       <Text style={[s.text,{marginTop:8}]} numberOfLines={expanded?undefined:4}>{item.description}</Text>
-      {!!item.heat && <View style={{marginTop:10}}><HeatBar heat={item.heat}/></View>}
+      {!!item.severity && <View style={{marginTop:10}}><SeverityBadge level={item.severity}/></View>}
       {!!item.priority && <Text style={[s.muted,{marginTop:9}]}>{t('mine.priority')}: {item.priority.label} · {item.priority.independent_reporters} {t('mine.reporters')}</Text>}
       {!!item.admin_note && <Text style={[s.muted,{marginTop:8}]}>{t('mine.adminNote')}: {item.admin_note}</Text>}
     </View><PostActions detail={`${t('mine.reportNo',{id:item.id})}${item.created_at?' · '+dateText(item.created_at):''}`}
@@ -280,12 +273,13 @@ function MyReportsScreen({api,base,token}) {
 function AdminScreen({api,base,token}) {
   const [filter,setFilter]=useState('PENDING');const [items,setItems]=useState([]);const [selected,setSelected]=useState(null);
   const [reason,setReason]=useState('');const [title,setTitle]=useState('');const [body,setBody]=useState('');
-  const [heat,setHeat]=useState(5);
+  const [severity,setSeverity]=useState(null);
   const [level,setLevel]=useState('MEDIUM');const [reportIds,setReportIds]=useState('');const [error,setError]=useState('');const [busy,setBusy]=useState(false);
   const load=useCallback(async()=>{setBusy(true);setError('');try{const data=await api(`/api/admin/reports/?status=${filter}&limit=100`);setItems(data.items||[]);}catch(e){setError(e.message);}finally{setBusy(false);}},[api,filter]);
   useEffect(()=>{load();},[load]);
   async function decide(status){if(!selected||reason.trim().length<10){setError('Enter a review reason of at least 10 characters.');return;}
-    setBusy(true);setError('');try{await api(`/api/admin/reports/${selected.id}/`,{method:'PATCH',body:{status,reason:reason.trim(),...(status==='VERIFIED'?{heat}:{})}});setSelected(null);setReason('');setHeat(5);await load();}
+    if(status==='VERIFIED'&&!severity){setError('Choose a severity level before verifying.');return;}
+    setBusy(true);setError('');try{await api(`/api/admin/reports/${selected.id}/`,{method:'PATCH',body:{status,reason:reason.trim(),...(status==='VERIFIED'?{severity}:{})}});setSelected(null);setReason('');setSeverity(null);await load();}
     catch(e){setError(e.message);}finally{setBusy(false);}}
   async function publish(){const ids=[...new Set(reportIds.split(',').map(x=>Number(x.trim())).filter(x=>Number.isInteger(x)&&x>0))];
     if(!ids.length){setError('Enter at least one VERIFIED report ID.');return;}
@@ -298,16 +292,15 @@ function AdminScreen({api,base,token}) {
       <ReportCard item={selected} base={base} token={token} admin onSelect={()=>{}}/>
       {selected.status==='PENDING' && <><Field label="Write a short reason first (10+ letters)" value={reason} setValue={setReason} multiline placeholder="Example: Checked the screenshots, the account is a scam"/>
         <Text style={{marginLeft:8,marginBottom:4,fontSize:12,fontWeight:'700',color:reason.trim().length>=10?C.ok:C.muted}}>{reason.trim().length}/10</Text>
-        <Text style={s.label}>Danger level (tap a cell — further left = more critical)</Text>
-        <View style={{marginVertical:8}}><HeatBar heat={heat} onChange={setHeat}/></View>
+        <View style={{marginVertical:8}}><SeveritySelect label="Severity level" value={severity} onChange={setSeverity}/></View>
         <ErrorMessage message={error}/>
         <Action title={busy?'Saving…':'Verify report'} disabled={busy} onPress={()=>decide('VERIFIED')}/><Action title="Reject report" danger disabled={busy} onPress={()=>decide('REJECTED')}/></>}</View></Panel>
-      :items.length?items.map(item=><ReportCard key={item.id} item={item} base={base} token={token} admin onSelect={r=>{setSelected(r);setReason('');setReportIds(String(r.id));}}/>):!busy?<Panel><Empty title="Empty queue" subtitle="No reports match this filter."/></Panel>:null}
+      :items.length?items.map(item=><ReportCard key={item.id} item={item} base={base} token={token} admin onSelect={r=>{setSelected(r);setReason('');setSeverity(null);setReportIds(String(r.id));}}/>):!busy?<Panel><Empty title="Empty queue" subtitle="No reports match this filter."/></Panel>:null}
     <Panel><View style={s.panelContent}><Text style={s.title}>Publish official alert</Text>
       <Field label="Verified report IDs (comma-separated)" value={reportIds} setValue={setReportIds} placeholder="12, 15"/>
       <Field label="Alert title" value={title} setValue={setTitle} placeholder="Confirmed scam warning"/>
       <Field label="Description" value={body} setValue={setBody} placeholder="What did you verify?" multiline/>
-      <Text style={s.label}>Threat level</Text><Selector values={LEVELS} selected={level} onSelect={setLevel}/>
+      <SeveritySelect label="Severity level" value={level} onChange={setLevel}/>
       <Action title="Publish alert" disabled={busy} onPress={publish}/></View></Panel>
   </View>;
 }
@@ -373,7 +366,7 @@ function MainApp(){
       case 'search': return <ExploreScreen api={api} base={base} token={token} onOpenPosts={(items,start)=>setPosts({items,start})}/>;
       case 'create': return <CreateReport api={api} onDone={()=>{setMineKey(k=>k+1);setPage('profile');}}/>;
       case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
-      case 'checker': return <PermissionChecker/>;
+      case 'staysafe': return <StaySafe api={api} base={base} user={user}/>;
       case 'admin': return user.role==='ADMIN'?<AdminScreen api={api} base={base} token={token}/>:null;
       default: return <SettingsScreen user={user} avatar={avatar} onAvatar={setAvatar} onLogout={logout} onAdmin={()=>setPage('admin')}/>;
     }

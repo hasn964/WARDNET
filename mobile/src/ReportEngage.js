@@ -38,12 +38,15 @@ export function ReportEngage({ item, api }) {
           {comments > 0 && <Text style={{ color: C.text, fontWeight: '700', marginLeft: 6, fontSize: 14 }}>{comments}</Text>}
         </ScalePress>
       </View>
-      {open && <ReportComments item={item} api={api} onClose={() => setOpen(false)} onCount={(d) => setComments((n) => Math.max(0, n + d))} />}
+      {open && <CommentsSheet api={api} listUrl={`/api/feed/${item.id}/comments/`} deleteUrl={(c) => `/api/feed/comments/${c.id}/`}
+        onClose={() => setOpen(false)} onCount={(d) => setComments((n) => Math.max(0, n + d))} />}
     </>
   );
 }
 
-function ReportComments({ item, api, onClose, onCount }) {
+/** Instagram-style comments bottom sheet, shared by Explore reports and Home posts/alerts.
+ *  listUrl: GET/POST endpoint; deleteUrl(comment): DELETE endpoint; onCount(+1/-1) keeps the caller's counter in sync. */
+export function CommentsSheet({ api, listUrl, deleteUrl, onClose, onCount }) {
   const { t } = usePrefs();
   const [items, setItems] = useState(null);
   const [text, setText] = useState('');
@@ -51,18 +54,18 @@ function ReportComments({ item, api, onClose, onCount }) {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    api(`/api/feed/${item.id}/comments/`).then(setItems).catch((e) => { setItems([]); setError(e.message); });
-  }, [api, item.id]);
+    api(listUrl).then(setItems).catch((e) => { setItems([]); setError(e.message); });
+  }, [api, listUrl]);
 
   const send = async () => {
     setBusy(true); setError('');
     try {
-      const c = await api(`/api/feed/${item.id}/comments/`, { method: 'POST', body: { body: text.trim() } });
+      const c = await api(listUrl, { method: 'POST', body: { body: text.trim() } });
       setItems((v) => [...(v || []), c]); setText(''); onCount(1);
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const remove = (c) => confirmAction(t('soc.deleteC'), t('soc.delete'), async () => {
-    try { await api(`/api/feed/comments/${c.id}/`, { method: 'DELETE' }); setItems((v) => v.filter((x) => x.id !== c.id)); onCount(-1); } catch (e) { /* ignore */ }
+    try { await api(deleteUrl(c), { method: 'DELETE' }); setItems((v) => v.filter((x) => x.id !== c.id)); onCount(-1); } catch (e) { /* ignore */ }
   });
 
   // Half-screen bottom sheet: dimmed backdrop (tap to close), grab handle, slides up from the bottom.

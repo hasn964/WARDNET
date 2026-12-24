@@ -1,5 +1,6 @@
 from typing import Literal
 from pydantic import BaseModel, Field, model_validator
+from .severity import Severity
 
 class RegisterIn(BaseModel):
     username: str = Field(min_length=3, max_length=50, pattern=r'^[A-Za-z0-9_]+$')
@@ -22,18 +23,18 @@ class LoginIn(BaseModel):
 class ReviewIn(BaseModel):
     status: Literal['VERIFIED','REJECTED']
     reason: str = Field(min_length=10, max_length=2000)
-    heat: int | None = Field(default=None, ge=1, le=10)  # danger level, required when VERIFIED
+    severity: Severity | None = None  # required when VERIFIED
 
     @model_validator(mode='after')
-    def heat_needed_when_verified(self):
-        if self.status == 'VERIFIED' and self.heat is None:
-            raise ValueError('heat (1-10) is required when verifying a report')
+    def severity_needed_when_verified(self):
+        if self.status == 'VERIFIED' and self.severity is None:
+            raise ValueError('severity is required when verifying a report')
         return self
 
 class AlertIn(BaseModel):
     title: str = Field(min_length=5, max_length=200)
     description: str = Field(min_length=10, max_length=5000)
-    threat_level: Literal['LOW','MEDIUM','HIGH','CRITICAL']
+    threat_level: Severity
     report_ids: list[int] = Field(min_length=1, max_length=100)
 
 class AlertStatusIn(BaseModel):

@@ -1,23 +1,23 @@
-// Permission Checker section (Android only, read-only).
+// Permission Checker (Android only, read-only). Lives inside the Stay Safe module.
 // Home: summary + apps sorted by risk. Details: every granted permission explained, with a button
 // that opens Android's own App-info screen so the USER can remove permissions. Nothing is changed here.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { C, s, withAlpha } from './styles';
-import { radius } from './theme';
-import { Text } from './text';
-import { AccentFill } from './ui';
-import { usePrefs } from './prefs';
-import { FadeIn, stagger } from './motion';
-import { analyzeApp, mainGroups, RISK_ORDER } from './permissionRisk';
-import { getInstalledApps, isAndroid, isNativeAvailable, openAppSettings } from '../modules/permission-checker';
+import { C, s, withAlpha } from '../styles';
+import { radius } from '../theme';
+import { Text } from '../text';
+import { AccentFill } from '../ui';
+import { usePrefs } from '../prefs';
+import { FadeIn, stagger } from '../motion';
+import { analyzeApp, mainGroups, RISK_ORDER } from '../permissionRisk';
+import { getInstalledApps, isAndroid, isNativeAvailable, openAppSettings } from '../../modules/permission-checker';
 
 const riskColor = (risk) => (risk === 'high' ? C.heat.high : risk === 'check' ? C.heat.medium : C.accent);
 const levelColor = (level) => (level === 'high' ? C.heat.high : C.heat.medium);
 const riskIcon = (risk) => (risk === 'high' ? 'warning' : risk === 'check' ? 'eye' : 'checkmark-circle');
 
-export default function PermissionChecker() {
+export default function PermissionChecker({ onBack: onExit }) {
   const { t, lang } = usePrefs();
   const rtl = lang === 'ar';
   const dir = { row: rtl ? 'row-reverse' : 'row', align: rtl ? 'right' : 'left' };
@@ -54,6 +54,12 @@ export default function PermissionChecker() {
 
   return (
     <View style={s.feed}>
+      {!!onExit && (
+        <Pressable onPress={onExit} hitSlop={10} style={{ flexDirection: dir.row, alignItems: 'center', padding: 14, paddingBottom: 0 }}>
+          <Ionicons name={dir.row === 'row' ? 'chevron-back' : 'chevron-forward'} size={22} color={C.accent} />
+          <Text style={{ color: C.accent, fontWeight: '700', marginHorizontal: 4 }}>{t('ss.back')}</Text>
+        </Pressable>
+      )}
       <View style={{ padding: 16 }}>
         <Text style={[s.title, { textAlign: dir.align }]}>{t('pc.title')}</Text>
         <Text style={[s.muted, { textAlign: dir.align }]}>{t('pc.sub')}</Text>
