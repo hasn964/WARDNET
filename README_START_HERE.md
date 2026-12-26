@@ -26,7 +26,7 @@ When prompted, enter `localhost` (default host), `5432` (default port), the Post
 ```powershell
 .\.venv\Scripts\python.exe -m app.check_db
 .\.venv\Scripts\python.exe -m app.init_db
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+.\.venv\Scripts\
 ```
 
 Swagger API: http://127.0.0.1:8000/docs
@@ -56,3 +56,4 @@ Log back in as the admin to review reports, mark VERIFIED or REJECTED, and creat
 ## Security reminders
 
 Do not upload `.env`, do not reuse passwords/secrets disclosed in chats, and do not expose a local development server to the public internet. Use a restricted PostgreSQL account, HTTPS, and further hardening for production.
+python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload

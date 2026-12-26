@@ -19,7 +19,7 @@ It does NOT include your backend, database or real community-post features.
    Restart the API:
       python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
 5. In a second terminal:
-      cd wardnet/mobile
+     
       npx expo start --clear --lan
    Press w to open browser, or scan QR with Android Expo Go.
    Alternatively: npx expo start --web
@@ -35,3 +35,4 @@ and Android. No third-party hosted images. Admin security is enforced by FastAPI
 
 For production, serve browser frontend over HTTPS with fixed allowed CORS origins,
 limit public exposure of FastAPI, and configure HTTPS API URLs.
+ cd wardnet/mobile
