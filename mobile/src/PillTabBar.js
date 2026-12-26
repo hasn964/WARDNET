@@ -72,7 +72,7 @@ export default function PillTabBar({ tabs, activeKey, onChange, bottom = 12 }) {
       <View style={styles.bar} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
         {ready && ballTab && (
           <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.ltr]}>
-            <View style={[StyleSheet.absoluteFill, styles.shape, { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(15,15,15,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' }]} />
+            <View style={[StyleSheet.absoluteFill, styles.shape, { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(10,26,17,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' }]} />
             <Animated.View style={[styles.ball, { backgroundColor: C.card, borderColor: C.line }, {
               transform: [
                 { translateX: x },

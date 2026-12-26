@@ -1,4 +1,4 @@
-// WardNet styles — built from src/theme.ts (green and black brand). Rebuilt when dark/light mode changes.
+// WardNet styles — built from src/theme.ts (black / slate / cyan brand). Rebuilt when dark/light mode changes.
 import { Platform, StyleSheet } from 'react-native';
 import { colors, fonts, lightColors, radius, shadow } from './theme';
 
@@ -20,18 +20,18 @@ export const TAB_BAR_SPACE = 104;
 
 // A fresh object per call (never mutated) so a frozen style object can't break theme switching.
 export const getCardShadow = () => Platform.select({
-  web: { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(15,15,15,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' },
+  web: { boxShadow: themeMode === 'light' ? '0 6px 18px rgba(10,26,17,0.10)' : '0 10px 18px rgba(0,0,0,0.35)' },
   default: themeMode === 'light' ? { ...shadow, shadowOpacity: 0.12 } : { ...shadow },
 });
 
 const PALETTES = {
   dark: {
     bg: colors.bg, card: colors.surface, line: colors.line, text: colors.text, muted: colors.muted,
-    inset: colors.surface2, accent: colors.neon, onAccent: colors.ink, link: colors.neon, heat: colors.heat,
+    inset: colors.surface2, accent: colors.neon, link: colors.neon, heat: colors.heat,
   },
   light: {
     bg: lightColors.bg, card: lightColors.surface, line: lightColors.line, text: lightColors.text, muted: lightColors.muted,
-    inset: lightColors.surface2, accent: lightColors.neon, onAccent: lightColors.ink, link: lightColors.neon, heat: lightColors.heat,
+    inset: lightColors.surface2, accent: lightColors.neon, link: lightColors.neon, heat: lightColors.heat,
   },
 };
 export const bgFor = (mode) => PALETTES[mode].bg;
@@ -44,9 +44,10 @@ export let themeMode = 'dark';
 function fillColors() {
   const p = PALETTES[themeMode];
   Object.assign(C, p, {
+    onAccent: colors.ink,           // text/icons placed on a neon fill
     onMedia: colors.text,            // text/icons placed over photos, tiles and dark overlays
-    scrim: withAlpha(colors.bg, 0.35),
-    scrimStrong: withAlpha(colors.bg, 0.6),
+    scrim: withAlpha('#060A08', 0.35),
+    scrimStrong: withAlpha('#060A08', 0.6),
     danger: p.heat.high,
     dangerBg: withAlpha(p.heat.high, 0.14),
     ok: p.heat.low,
@@ -138,9 +139,9 @@ function build() {
     badge: { backgroundColor: C.accent, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 4 },
     badgeText: { color: C.onAccent, fontSize: 10, ...mono, letterSpacing: 1.5 },
 
-    // Primary button: a flat brand fill; the old gradient was drawn by <AccentFill/> (src/ui.js) inside this pill
+    // Primary button: the cyan gradient is drawn by <AccentFill/> (src/ui.js) inside this pill
     button: {
-      backgroundColor: C.accent,
+      backgroundColor: colors.neon,
       borderRadius: radius.pill,
       minHeight: 50,
       paddingVertical: 12,
@@ -152,7 +153,7 @@ function build() {
       overflow: 'hidden',
     },
     buttonText: { color: C.onAccent, fontSize: 14, fontWeight: '800', fontFamily: fonts.heading },
-    // Secondary button: transparent pill with a green outline
+    // Secondary button: transparent pill with a cyan outline
     outline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: C.accent },
     outlineText: { color: C.accent },
 

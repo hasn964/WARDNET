@@ -96,7 +96,7 @@ function Logo({size=34}) {
   const px=size/10;
   return <View accessibilityLabel="WardNet" style={{width:px*9,height:size}}>
     {SHIELD.map(([x,y])=><View key={x+'-'+y} style={{position:'absolute',left:x*px,top:y*px,width:px+0.5,height:px+0.5,
-      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.onAccent:C.accent}}/>)}
+      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.text:C.accent}}/>)}
   </View>;
 }
 // Pixel-art verified seal: a solid blue octagon badge with a pixel check mark cut into it
