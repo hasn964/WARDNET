@@ -96,7 +96,7 @@ function Logo({size=34}) {
   const px=size/10;
   return <View accessibilityLabel="WardNet" style={{width:px*9,height:size}}>
     {SHIELD.map(([x,y])=><View key={x+'-'+y} style={{position:'absolute',left:x*px,top:y*px,width:px+0.5,height:px+0.5,
-      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.text:C.accent}}/>)}
+      backgroundColor:SHIELD_CHECK.some(([a,b])=>a===x&&b===y)?C.onAccent:C.accent}}/>)}
   </View>;
 }
 // Pixel-art verified seal: a solid blue octagon badge with a pixel check mark cut into it
@@ -204,7 +204,7 @@ function ReportCard({item,base,token,admin=false,onSelect}) {
     </View><PostActions detail={`${t('mine.reportNo',{id:item.id})}${item.created_at?' · '+dateText(item.created_at):''}`}
       onDetails={()=>{if(admin)onSelect?.(item);else{smooth();setExpanded(v=>!v);}}}/></View>;
 }
-function LoginScreen({api, online, onRetry, onLogin}) {
+function LoginScreen({api, expired, online, onRetry, onLogin}) {
   const {t,mode:themeMode}=usePrefs();
   const [mode,setMode]=useState('login'); const [name,setName]=useState(''); const [phone,setPhone]=useState(''); const [confirm,setConfirm]=useState(''); const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [verifying,setVerifying]=useState(false);
@@ -225,6 +225,12 @@ function LoginScreen({api, online, onRetry, onLogin}) {
   return <View style={{flex:1}}><LoginBackdrop light={themeMode==='light'}/><ScrollView style={{zIndex:2}} contentContainerStyle={{flexGrow:1,justifyContent:'center',alignItems:'center',padding:16}} keyboardShouldPersistTaps="handled">
     <FadeIn style={{width:'100%',maxWidth:400}}><View style={{width:'100%',maxWidth:400,backgroundColor:withAlpha(C.card,0.88),borderWidth:1,borderColor:C.line,borderRadius:radius.xl,padding:32}}>
       <Wordmark size={15}>wardnet</Wordmark>
+      <View style={{flexDirection:'row',marginTop:20,padding:4,borderRadius:radius.md,backgroundColor:C.inset,borderWidth:1,borderColor:C.line}}>
+        {['login','register'].map(k=><Pressable key={k} accessibilityRole="tab" accessibilityState={{selected:mode===k}} onPress={()=>{setError('');setMode(k);}}
+          style={{flex:1,alignItems:'center',paddingVertical:9,borderRadius:radius.md-4,backgroundColor:mode===k?C.accent:'transparent'}}>
+          <Text style={{color:mode===k?C.onAccent:C.muted,fontWeight:'800',fontSize:13}}>{t(k==='login'?'login.login':'login.register')}</Text>
+        </Pressable>)}
+      </View>
       <SlideIn key={mode} dir={mode==='login'?-1:1}>
       <Text style={[s.title,{fontSize:28,letterSpacing:0,marginTop:24,marginBottom:4}]}>{mode==='login'?t('login.signIn'):t('login.createTitle')}</Text>
       <Text style={[s.muted,{fontSize:14,marginBottom:8}]}>{t('tagline')}</Text>
@@ -232,8 +238,7 @@ function LoginScreen({api, online, onRetry, onLogin}) {
       <Field label={t('login.password')} value={password} setValue={setPassword} placeholder="••••••••" secure/>
       {mode==='register' && <StrengthBar password={password}/>}
       {mode==='register' && <Field label={t('login.confirm')} value={confirm} setValue={setConfirm} placeholder="••••••••" secure/>}
-      <ErrorMessage message={error}/><Action title={busy?t('login.connecting'):mode==='login'?t('login.login'):t('login.registerNext')} onPress={()=>submit()} disabled={busy}/>
-      <Action outline title={mode==='login'?t('login.createAccount'):t('login.haveAccount')} onPress={()=>{setError('');setMode(v=>v==='login'?'register':'login');}} />
+      <ErrorMessage message={error||(expired?t('login.expired'):'')}/><Action title={busy?t('login.connecting'):mode==='login'?t('login.login'):t('login.registerNext')} onPress={()=>submit()} disabled={busy}/>
       </SlideIn>
       {online===false&&<FadeIn style={[s.row,{justifyContent:'center',marginTop:14}]}>
         <Ionicons name="cloud-offline-outline" size={15} color={C.muted}/>
@@ -339,6 +344,7 @@ function MainApp(){
   useEffect(()=>{const show=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillShow':'keyboardDidShow',()=>setKeyboardOpen(true));
     const hide=Keyboard.addListener(Platform.OS==='ios'?'keyboardWillHide':'keyboardDidHide',()=>setKeyboardOpen(false));
     return ()=>{show.remove();hide.remove();};},[]);
+  const [expired,setExpired]=useState(false);
   const [online,setOnline]=useState(null); // null = searching, true/false = result
   const connect=useCallback(async()=>{setOnline(null);const found=await discoverServer();if(found)setBase(found);setOnline(!!found);return found;},[]);
   // Every request: if the server can't be reached (no HTTP status), find it again and retry once.
@@ -346,26 +352,28 @@ function MainApp(){
     const opts={...options,token:options.token??token};
     try{return await request(base,path,opts);}
     catch(e){
+      // the login has run out (it lasts TOKEN_MINUTES on the server): go back to the login screen
+      if(e.status===401&&opts.token){await saveSetting(keys.TOKEN_KEY,null);setExpired(true);setPosts(null);setToken(null);setUser(null);e.message=t('login.expired');}
       if(e.status)throw e;
       const next=await connect();
       if(!next)throw new Error("Can't reach the WardNet server. Make sure it is running and your phone is on the same Wi-Fi.");
       return request(next,path,opts);
     }
-  },[base,token,connect]);
+  },[base,token,connect,t]);
   useEffect(()=>{(async()=>{try{const found=await connect();const savedToken=await loadSetting(keys.TOKEN_KEY);
     if(found&&savedToken){try{const profile=await request(found,'/api/profile/',{token:savedToken});setToken(savedToken);setUser(profile);}
       catch(e){if(e.status)await saveSetting(keys.TOKEN_KEY,null);}}
   }catch(e){console.warn('WardNet startup',e);}finally{setBooting(false);}})();},[connect]);
-  async function onLogin(auth){await saveSetting(keys.TOKEN_KEY,auth.access_token);setToken(auth.access_token);setUser(auth.user);setPage('feed');}
+  async function onLogin(auth){setExpired(false);await saveSetting(keys.TOKEN_KEY,auth.access_token);setToken(auth.access_token);setUser(auth.user);setPage('feed');}
   async function logout(){await saveSetting(keys.TOKEN_KEY,null);setToken(null);setUser(null);setPage('feed');setVisited(['feed']);}
   const routes=[...NAV,...(user?.role==='ADMIN'?[ADMIN_ROUTE]:[])].map(r=>({...r,label:t(`nav.${r.key}`)}));
 
   function renderPage(key){
     switch(key){
-      case 'feed': return <SocialFeed api={api} user={user}/>;
+      case 'feed': return <SocialFeed api={api} base={base} token={token} user={user} avatar={avatar} onReport={()=>setPage('create')}/>;
       case 'search': return <ExploreScreen api={api} base={base} token={token} onOpenPosts={(items,start)=>setPosts({items,start})}/>;
       case 'create': return <CreateReport api={api} onDone={()=>{setMineKey(k=>k+1);setPage('profile');}}/>;
-      case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
+      case 'profile': return <View><ProfileScreen user={user} avatar={avatar} onAvatar={setAvatar}/><MyPageButton api={api} base={base} token={token} user={user}/><MyReportsScreen key={mineKey} api={api} base={base} token={token}/></View>;
       case 'staysafe': return <StaySafe api={api} base={base} user={user}/>;
       case 'admin': return user.role==='ADMIN'?<AdminScreen api={api} base={base} token={token}/>:null;
       default: return <SettingsScreen user={user} avatar={avatar} onAvatar={setAvatar} onLogout={logout} onAdmin={()=>setPage('admin')}/>;
@@ -383,7 +391,7 @@ function MainApp(){
     <StatusBar barStyle={light?'dark-content':'light-content'} backgroundColor={C.bg}/>
     <Backdrop/>
     <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':undefined}>
-    {booting?<ActivityIndicator size="large" color={C.accent} style={{marginTop:80}}/>:!user?<LoginScreen api={api} online={online} onRetry={connect} onLogin={onLogin}/>:
+    {booting?<ActivityIndicator size="large" color={C.accent} style={{marginTop:80}}/>:!user?<LoginScreen api={api} expired={expired} online={online} onRetry={connect} onLogin={onLogin}/>:
       <View style={{flex:1,flexDirection:'row'}}>
         {wide&&<View style={{width:245,borderRightWidth:1,borderRightColor:C.line,backgroundColor:C.card,paddingHorizontal:13,paddingTop:28}}>
           <View style={[s.row,{marginHorizontal:12,marginBottom:30}]}>

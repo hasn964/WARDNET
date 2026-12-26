@@ -106,6 +106,46 @@ class Comment(Base):
     body: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+class PostImage(Base):
+    """A photo attached to a member post. The file is re-encoded on upload (no EXIF) and kept in UPLOAD_DIR."""
+    __tablename__ = 'post_images'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), index=True)
+    storage_key: Mapped[str] = mapped_column(String(80), unique=True)
+    mime_type: Mapped[str] = mapped_column(String(30))
+
+class PostExtra(Base):
+    """Optional details of a member post. Text only: nothing here is looked up with an outside service."""
+    __tablename__ = 'post_extras'
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)
+    location: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    feeling: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    music: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    sticker: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+class PostTag(Base):
+    __tablename__ = 'post_tags'
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+class PostSave(Base):
+    __tablename__ = 'post_saves'
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+class PostHide(Base):
+    __tablename__ = 'post_hides'
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+
+class PostFlag(Base):
+    """A member reporting a post to the admins (one per member and post)."""
+    __tablename__ = 'post_flags'
+    post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    reason: Mapped[str] = mapped_column(String(10))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
 class PostLike(Base):
     __tablename__ = 'post_likes'
     post_id: Mapped[int] = mapped_column(ForeignKey('posts.id', ondelete='CASCADE'), primary_key=True)

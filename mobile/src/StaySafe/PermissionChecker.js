@@ -46,20 +46,15 @@ export default function PermissionChecker({ onBack: onExit }) {
     normal: rows.filter((r) => r.risk === 'normal').length,
   }), [rows]);
 
-  if (!isAndroid) return <Notice icon="logo-android" title={t('pc.androidOnly')} sub={t('pc.androidOnlySub')} dir={dir} />;
-  if (!isNativeAvailable) return <Notice icon="construct-outline" title={t('pc.needsBuild')} sub={t('pc.needsBuildSub')} dir={dir} />;
+  if (!isAndroid) return <Notice icon="logo-android" title={t('pc.androidOnly')} sub={t('pc.androidOnlySub')} dir={dir} t={t} onBack={onExit} />;
+  if (!isNativeAvailable) return <Notice icon="construct-outline" title={t('pc.needsBuild')} sub={t('pc.needsBuildSub')} dir={dir} t={t} onBack={onExit} />;
 
   const current = selected ? rows.find((r) => r.app.packageName === selected) : null;
   if (current) return <Details row={current} t={t} dir={dir} onBack={() => setSelected(null)} />;
 
   return (
     <View style={s.feed}>
-      {!!onExit && (
-        <Pressable onPress={onExit} hitSlop={10} style={{ flexDirection: dir.row, alignItems: 'center', padding: 14, paddingBottom: 0 }}>
-          <Ionicons name={dir.row === 'row' ? 'chevron-back' : 'chevron-forward'} size={22} color={C.accent} />
-          <Text style={{ color: C.accent, fontWeight: '700', marginHorizontal: 4 }}>{t('ss.back')}</Text>
-        </Pressable>
-      )}
+      <HubBack onBack={onExit} t={t} dir={dir} />
       <View style={{ padding: 16 }}>
         <Text style={[s.title, { textAlign: dir.align }]}>{t('pc.title')}</Text>
         <Text style={[s.muted, { textAlign: dir.align }]}>{t('pc.sub')}</Text>
@@ -204,12 +199,25 @@ function Details({ row, t, dir, onBack }) {
   );
 }
 
-function Notice({ icon, title, sub, dir }) {
+function HubBack({ onBack, t, dir }) {
+  if (!onBack) return null;
   return (
-    <View style={{ alignItems: 'center', padding: 36, marginTop: 30 }}>
-      <Ionicons name={icon} size={46} color={C.muted} />
-      <Text style={[s.strong, { marginTop: 12, fontSize: 17 }]}>{title}</Text>
-      <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>{sub}</Text>
+    <Pressable onPress={onBack} hitSlop={10} style={{ flexDirection: dir.row, alignItems: 'center', padding: 14, paddingBottom: 0 }}>
+      <Ionicons name={dir.row === 'row' ? 'chevron-back' : 'chevron-forward'} size={22} color={C.accent} />
+      <Text style={{ color: C.accent, fontWeight: '700', marginHorizontal: 4 }}>{t('ss.back')}</Text>
+    </Pressable>
+  );
+}
+
+function Notice({ icon, title, sub, dir, t, onBack }) {
+  return (
+    <View style={s.feed}>
+      <HubBack onBack={onBack} t={t} dir={dir} />
+      <View style={{ alignItems: 'center', padding: 36, marginTop: 30 }}>
+        <Ionicons name={icon} size={46} color={C.muted} />
+        <Text style={[s.strong, { marginTop: 12, fontSize: 17 }]}>{title}</Text>
+        <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>{sub}</Text>
+      </View>
     </View>
   );
 }

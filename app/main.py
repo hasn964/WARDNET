@@ -90,9 +90,10 @@ app.add_middleware(
         "http://127.0.0.1:8081",
         "http://192.168.0.100:8081",
     ],
-    # Development: any port on localhost or a private home/office network address
+    # Development: any port on localhost, a private home/office network or Tailscale (100.64.0.0/10)
     allow_origin_regex=(
-        r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$"
+        r"^https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+"
+        r"|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d+\.\d+)(:\d+)?$"
     ),
     allow_credentials=False,
     allow_methods=[

@@ -1,12 +1,17 @@
 // Social layer: feed with posts / likes / comments, follow, user pages, people search.
 // Official alerts arrive in the same feed as posts with an OFFICIAL tag (created by the server when an admin publishes one).
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, Share, View,
+  ActivityIndicator, Alert, FlatList, Modal, Platform, Pressable, Share, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import CreatePost from './CreatePost';
+import PostMenu from './PostMenu';
+import { PostMedia } from './CreatePost/media';
+import { DetailTags } from './CreatePost/PostDetails';
 import { C, s, withAlpha } from './styles';
+import { radius } from './theme';
 import { AccentFill } from './ui';
 import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
@@ -15,6 +20,8 @@ import { SeverityBadge } from './Severity';
 import { CommentsSheet } from './ReportEngage';
 
 const PAGE = 20;
+// server address + login token, needed to load post photos
+const Media = createContext({});
 
 export function timeAgo(iso, t) {
   const sec = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
@@ -45,7 +52,7 @@ export function FollowButton({ api, userId, following, onChange, compact = false
     catch (e) { /* keep state */ } finally { setBusy(false); }
   };
   return <Pressable onPress={toggle} disabled={busy} accessibilityRole="button"
-    style={{ paddingHorizontal: compact ? 14 : 22, paddingVertical: compact ? 6 : 9, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.accent, opacity: busy ? 0.6 : 1 }}>
+    style={{ paddingHorizontal: compact ? 14 : 22, paddingVertical: compact ? 6 : 9, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: C.accent, backgroundColor: following ? 'transparent' : C.accent, opacity: busy ? 0.6 : 1 }}>
     {!following && <AccentFill />}
     <Text style={{ color: following ? C.accent : C.onAccent, fontWeight: '700', fontSize: compact ? 12 : 14 }}>{following ? t('soc.followingBtn') : t('soc.follow')}</Text>
   </Pressable>;
@@ -53,9 +60,11 @@ export function FollowButton({ api, userId, following, onChange, compact = false
 
 // ---------- one post ----------
 function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved }) {
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   const official = post.kind === 'OFFICIAL';
+  const media = useContext(Media);
   const [expanded, setExpanded] = useState(false);
+  const [menu, setMenu] = useState(false);
   const toggleLike = async () => {
     const liked = !post.liked_by_me;
     onPatch(post.id, { liked_by_me: liked, likes_count: post.likes_count + (liked ? 1 : -1) });
@@ -64,85 +73,59 @@ function PostCard({ post, api, onOpenUser, onOpenComments, onPatch, onRemoved })
       onPatch(post.id, { liked_by_me: res.liked, likes_count: res.likes_count });
     } catch { onPatch(post.id, { liked_by_me: !liked, likes_count: post.likes_count }); }
   };
-  const remove = () => confirmAction(t('soc.deleteQ'), t('soc.delete'), async () => {
-    try { await api(`/api/posts/${post.id}/`, { method: 'DELETE' }); onRemoved(post.id); } catch (e) { /* ignore */ }
-  });
   const share = () => Share.share({ message: `${official ? post.alert.title + '\n' : ''}${post.body}\n— ${post.author.username} (WardNet)` }).catch(() => {});
   const long = post.body.length > 280 && !expanded;
-  // X / Twitter layout: avatar on the left, content column on the right, evenly spaced action row, whole post opens the thread.
-  const action = (icon, count, color, onPress, label, extra) => <ScalePress onPress={onPress} scaleTo={0.85} accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', minWidth: 56 }}>
-    <Ionicons name={icon} size={19} color={color} />
-    {count != null && <Text style={{ marginLeft: 6, color, fontSize: 13 }}>{count > 0 ? count : ''}</Text>}
+  // Full-width post: header with a menu, content, edge-to-edge media, counts, then three icons.
+  const action = (icon, color, onPress, label) => <ScalePress onPress={onPress} scaleTo={0.85} accessibilityLabel={label}
+    style={{ width: 48, minHeight: 46, alignItems: 'center', justifyContent: 'center' }}>
+    <Ionicons name={icon} size={23} color={color} />
   </ScalePress>;
   return <Pressable onPress={() => onOpenComments(post)} accessibilityRole="button"
-    style={({ hovered }) => [{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line, paddingHorizontal: 16, paddingVertical: 12 },
-      hovered && { backgroundColor: withAlpha(C.text, 0.03) },
-      official && { backgroundColor: C.accentSoft, borderLeftWidth: 3, borderLeftColor: C.accent }]}>
-    <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} hitSlop={4}>
-      <UserAvatar name={post.author.username} official={official} />
-    </Pressable>
-    <View style={{ flex: 1, marginLeft: 12, minWidth: 0 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} style={{ flexShrink: 1, flexDirection: 'row', alignItems: 'center' }}>
-          <Text style={[s.strong, { flexShrink: 1, fontSize: 15 }]} numberOfLines={1}>{post.author.username}</Text>
-          {official && <Ionicons name="shield-checkmark" size={15} color={C.accent} style={{ marginLeft: 4 }} />}
-          <Text style={{ color: C.muted, fontSize: 14, marginLeft: 6, flexShrink: 1 }} numberOfLines={1}>@{post.author.username}</Text>
-        </Pressable>
-        <Text style={{ color: C.muted, fontSize: 14 }}> · {timeAgo(post.created_at, t)}</Text>
-        {official && <SeverityBadge level={post.alert.threat_level} size="sm" style={{ marginLeft: 8 }} />}
-        <View style={{ flex: 1 }} />
-        {post.can_delete && <Pressable onPress={remove} hitSlop={10} accessibilityLabel={t('soc.delete')}><Ionicons name="trash-outline" size={17} color={C.muted} /></Pressable>}
-      </View>
-
-      {official && <View style={{ marginTop: 4 }}>
-        <Text style={{ color: C.text, fontSize: 16, fontWeight: '700' }}>{post.alert.title}</Text>
-        <Text style={[s.small, { marginTop: 3 }]}>{post.alert.platform ? t(`platform.${post.alert.platform}`) : ''} · {post.alert.target}</Text>
-      </View>}
-      <Text style={[s.text, { marginTop: official ? 6 : 2, fontSize: 15, lineHeight: 21 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>
-      {long && <Pressable onPress={() => setExpanded(true)}><Text style={{ color: C.accent, marginTop: 2 }}>{t('feed.more')}</Text></Pressable>}
-
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, maxWidth: 380 }}>
-        {action('chatbubble-outline', post.comments_count, C.muted, () => onOpenComments(post), t('soc.comments'))}
-        {action(post.liked_by_me ? 'heart' : 'heart-outline', post.likes_count, post.liked_by_me ? C.danger : C.muted, toggleLike, t('soc.like'))}
-        {action('share-outline', null, C.muted, share, t('feed.share'))}
-      </View>
-    </View>
-  </Pressable>;
-}
-
-// ---------- composer ----------
-function Composer({ api, user, onPosted }) {
-  const { t } = usePrefs();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const submit = async () => {
-    setBusy(true); setError('');
-    try { const post = await api('/api/posts/', { method: 'POST', body: { body: text.trim() } }); setText(''); setOpen(false); onPosted(post); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
-  if (!open) return <Pressable onPress={() => setOpen(true)} style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
-    <UserAvatar name={user.username} />
-    <Text style={{ flex: 1, marginLeft: 12, color: C.muted, fontSize: 18 }}>{t('soc.compose')}</Text>
-    <View style={{ paddingHorizontal: 18, paddingVertical: 8, borderRadius: 999, backgroundColor: C.accent, opacity: 0.5 }}><Text style={{ color: C.onAccent, fontWeight: '700' }}>{t('soc.post')}</Text></View>
-  </Pressable>;
-  return <View style={{ paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: C.line }}>
-    <View style={{ flexDirection: 'row' }}>
-      <UserAvatar name={user.username} />
-      <TextInput value={text} onChangeText={setText} multiline autoFocus maxLength={2000} placeholder={t('soc.compose')} placeholderTextColor={C.muted}
-        style={{ flex: 1, marginLeft: 12, color: C.text, minHeight: 80, textAlignVertical: 'top', fontSize: 18 }} />
-    </View>
-    {!!error && <Text style={s.warning}>{error}</Text>}
-    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
-      <Text style={[s.small, { flex: 1 }]}>{text.length}/2000</Text>
-      <Pressable onPress={() => { setOpen(false); setText(''); setError(''); }} style={{ padding: 10, marginRight: 6 }}><Text style={{ color: C.muted, fontWeight: '700' }}>{t('soc.cancel')}</Text></Pressable>
-      <Pressable onPress={submit} disabled={busy || !text.trim()} style={{ paddingHorizontal: 22, paddingVertical: 9, borderRadius: 999, overflow: 'hidden', opacity: busy || !text.trim() ? 0.45 : 1 }}>
-        <AccentFill />
-        {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={{ color: C.onAccent, fontWeight: '800' }}>{t('soc.post')}</Text>}
+    style={[{ paddingTop: 12, paddingHorizontal: 14, backgroundColor: C.card, borderBottomWidth: 6, borderBottomColor: C.line }, official && { backgroundColor: C.accentSoft }]}>
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable disabled={official} onPress={() => onOpenUser(post.author.id)} style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+        <UserAvatar name={post.author.username} official={official} />
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <Text style={[s.strong, { fontSize: 15 }]} numberOfLines={1}>{post.author.username}</Text>
+          <Text style={{ color: C.muted, fontSize: 12 }}>{timeAgo(post.created_at, t)}</Text>
+        </View>
+      </Pressable>
+      {official && <SeverityBadge level={post.alert.threat_level} size="sm" />}
+      <Pressable onPress={() => setMenu(true)} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('pm.more')} style={{ marginLeft: 8, padding: 4 }}>
+        <Ionicons name="ellipsis-vertical" size={19} color={C.muted} />
       </Pressable>
     </View>
-  </View>;
+
+    {official && <View style={{ marginTop: 10 }}>
+      <Text style={{ color: C.text, fontSize: 17, fontWeight: '800' }}>{post.alert.title}</Text>
+      <Text style={[s.small, { marginTop: 3 }]}>{post.alert.platform ? t(`platform.${post.alert.platform}`) : ''} · {post.alert.target}</Text>
+    </View>}
+    {!!post.body && <Text style={[s.text, { marginTop: 10, fontSize: 15, lineHeight: 22 }]} numberOfLines={long ? 6 : undefined}>{post.body}</Text>}
+    {long && <Pressable onPress={() => setExpanded(true)}><Text style={{ color: C.accent, marginTop: 2 }}>{t('feed.more')}</Text></Pressable>}
+    <DetailTags details={post} t={t} rtl={lang === 'ar'} />
+    {!!post.sticker && <Text style={{ fontSize: 56, lineHeight: 70, marginTop: 6 }}>{post.sticker}</Text>}
+    <View style={{ marginHorizontal: -14 }}><PostMedia items={post.images} base={media.base} token={media.token} t={t} flat /></View>
+
+    {post.reports_count > 0 && <Text style={{ color: C.danger, fontSize: 12, fontWeight: '700', marginTop: 8 }}>{t('pm.flags', { n: post.reports_count })}</Text>}
+
+    {(post.likes_count > 0 || post.comments_count > 0) && <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10 }}>
+      {post.likes_count > 0 && <>
+        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.danger, alignItems: 'center', justifyContent: 'center' }}>
+          <Ionicons name="heart" size={11} color={C.onMedia} />
+        </View>
+        <Text style={{ color: C.muted, fontSize: 13, marginLeft: 6 }}>{post.likes_count}</Text>
+      </>}
+      <View style={{ flex: 1 }} />
+      {post.comments_count > 0 && <Text style={{ color: C.muted, fontSize: 13 }}>{post.comments_count} {t('soc.comments')}</Text>}
+    </View>}
+
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, marginHorizontal: -8, borderTopWidth: 1, borderTopColor: C.line }}>
+      {action(post.liked_by_me ? 'heart' : 'heart-outline', post.liked_by_me ? C.danger : C.text, toggleLike, t('soc.like'))}
+      {action('chatbox-outline', C.muted, () => onOpenComments(post), t('soc.comments'))}
+      {action('arrow-redo-outline', C.muted, share, t('feed.share'))}
+    </View>
+    {menu && <PostMenu post={post} api={api} onClose={() => setMenu(false)} onShare={share} onOpenUser={onOpenUser} onPatch={onPatch} onRemoved={onRemoved} />}
+  </Pressable>;
 }
 
 // ---------- modals ----------
@@ -263,7 +246,7 @@ function UserPageModal({ startId, api, onClose, onOpenComments, patchSignal }) {
 }
 
 // ---------- the home feed ----------
-export default function SocialFeed({ api, user }) {
+export default function SocialFeed({ api, base, token, user, avatar, onReport }) {
   const { t } = usePrefs();
   const [scope, setScope] = useState('all');
   const [posts, setPosts] = useState(null);
@@ -287,24 +270,25 @@ export default function SocialFeed({ api, user }) {
   const patch = (id, p) => setPosts((v) => v && v.map((x) => (x.id === id ? { ...x, ...p } : x)));
   const bumpComments = (id, d) => { setPosts((v) => v && v.map((x) => (x.id === id ? { ...x, comments_count: Math.max(0, x.comments_count + d) } : x))); setSignal((n) => n + 1); };
 
-  const tab = (key, label) => <Pressable key={key} onPress={() => setScope(key)} style={{ flex: 1, alignItems: 'center', paddingVertical: 11, borderBottomWidth: 2, borderBottomColor: scope === key ? C.accent : 'transparent' }}>
-    <Text style={{ color: scope === key ? C.text : C.muted, fontWeight: '700' }}>{label}</Text></Pressable>;
+  const tab = (key, label) => <Pressable key={key} onPress={() => setScope(key)} accessibilityRole="tab" accessibilityState={{ selected: scope === key }}
+    style={{ paddingHorizontal: 16, paddingVertical: 8, marginRight: 8, borderRadius: radius.pill, borderWidth: 1, borderColor: scope === key ? C.accent : C.line, backgroundColor: scope === key ? C.accentSoft : C.card }}>
+    <Text style={{ color: scope === key ? C.text : C.muted, fontWeight: '700', fontSize: 13 }}>{label}</Text></Pressable>;
 
-  return <View style={s.feed}>
+  return <Media.Provider value={{ base, token }}><View style={s.feed}>
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingTop: 10 }}>
       <Text style={[s.title, { flex: 1 }]}>{t('soc.home')}</Text>
       <Pressable onPress={() => setPeople(true)} accessibilityLabel={t('soc.people')} hitSlop={10}><Ionicons name="people-outline" size={26} color={C.text} /></Pressable>
     </View>
-    <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line, marginTop: 6 }}>{tab('all', t('soc.forYou'))}{tab('following', t('soc.followingTab'))}</View>
-    <Composer api={api} user={user} onPosted={(p) => setPosts((v) => [p, ...(v || [])])} />
+    <View style={{ flexDirection: 'row', paddingHorizontal: 14, marginTop: 8, paddingBottom: 10, borderBottomWidth: 6, borderBottomColor: C.line }}>{tab('all', t('soc.forYou'))}{tab('following', t('soc.followingTab'))}{tab('saved', t('pm.saved'))}</View>
+    <CreatePost api={api} user={user} avatar={avatar} onReport={onReport} onPosted={(p) => setPosts((v) => [p, ...(v || [])])} />
     {!!error && <Text style={[s.warning, { padding: 14 }]}>{error}</Text>}
     {posts === null ? <ActivityIndicator color={C.accent} style={{ marginTop: 30 }} />
       : posts.length ? posts.map((p, i) => <FadeIn key={p.id} delay={i < 8 ? stagger(i) : 0}>
           <PostCard post={p} api={api} onOpenUser={setUserPage} onOpenComments={setCommentsFor} onPatch={patch}
             onRemoved={(id) => setPosts((v) => v.filter((x) => x.id !== id))} /></FadeIn>)
         : <View style={{ alignItems: 'center', padding: 36 }}>
-            <Text style={s.strong}>{scope === 'all' ? t('soc.empty') : t('soc.emptyFollowing')}</Text>
-            <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>{scope === 'all' ? t('soc.emptySub') : t('soc.emptyFollowingSub')}</Text>
+            <Text style={s.strong}>{scope === 'all' ? t('soc.empty') : scope === 'saved' ? t('pm.savedEmpty') : t('soc.emptyFollowing')}</Text>
+            <Text style={[s.muted, { textAlign: 'center', marginTop: 8 }]}>{scope === 'all' ? t('soc.emptySub') : scope === 'saved' ? t('pm.savedEmptySub') : t('soc.emptyFollowingSub')}</Text>
           </View>}
     {hasMore && !!posts?.length && <Pressable onPress={async () => { setLoadingMore(true); await load(posts[posts.length - 1].id); setLoadingMore(false); }} style={{ padding: 18, alignItems: 'center' }}>
       {loadingMore ? <ActivityIndicator color={C.accent} /> : <Text style={{ color: C.accent, fontWeight: '700' }}>{t('soc.loadMore')}</Text>}
@@ -315,11 +299,11 @@ export default function SocialFeed({ api, user }) {
     {people && <PeopleModal api={api} onClose={() => setPeople(false)} onOpenUser={(id) => { setPeople(false); setUserPage(id); }} />}
     {userPage != null && <UserPageModal startId={userPage} api={api} patchSignal={signal} onClose={() => { setUserPage(null); load(); }}
       onOpenComments={(p) => { setUserPage(null); setCommentsFor(p); }} />}
-  </View>;
+  </View></Media.Provider>;
 }
 
 // Button for the Profile tab: opens the signed-in user's own page
-export function MyPageButton({ api, user }) {
+export function MyPageButton({ api, base, token, user }) {
   const { t } = usePrefs();
   const [open, setOpen] = useState(false);
   return <View style={{ paddingHorizontal: 15, marginBottom: 6 }}>
@@ -327,6 +311,6 @@ export function MyPageButton({ api, user }) {
       <Text style={[s.buttonText, s.outlineText]}>{t('soc.myPage')}</Text>
       <Ionicons name="person-circle-outline" size={22} color={C.accent} />
     </Pressable>
-    {open && <UserPageModal startId={user.id} api={api} patchSignal={0} onClose={() => setOpen(false)} onOpenComments={() => setOpen(false)} />}
+    {open && <Media.Provider value={{ base, token }}><UserPageModal startId={user.id} api={api} patchSignal={0} onClose={() => setOpen(false)} onOpenComments={() => setOpen(false)} /></Media.Provider>}
   </View>;
 }

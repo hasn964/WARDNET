@@ -1,16 +1,14 @@
-// Phone verification screens in the style of WhatsApp / Telegram, backed by Twilio Verify:
-//   1. "Your phone": country + number, confirm dialog
-//   2. "Verifying +964…": 6-digit code, resend by SMS / call / WhatsApp with a countdown
-// Server contract (see app/main.py):
-//   POST /api/auth/phone/start/  {phone, channel: 'sms'|'call'|'whatsapp'}  -> {status:'pending'}
-//   POST /api/auth/phone/check/  {phone, code}                              -> {verified:true, phone_token}
+// Phone verification, backed by Twilio Verify. WardNet's own "security checkpoint" look, two steps:
+//   1. Number: one field (country chip + number); the button shows exactly where the code will go
+//   2. Code: six boxes, with resend by SMS / call / WhatsApp after a countdown
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StatusBar, View,
+  ActivityIndicator, Animated, Easing, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { C } from './styles';
+import { C, withAlpha } from './styles';
+import { radius } from './theme';
 import { AccentFill } from './ui';
 import { Text, TextInput } from './text';
 import { usePrefs } from './prefs';
@@ -35,25 +33,36 @@ const flag = (iso) => String.fromCodePoint(...[...iso].map((ch) => 0x1f1e6 + ch.
 // "770 123 4567" style grouping while typing (3-3-rest)
 const groupDigits = (d) => [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
 
-function Header({ title, onBack, right }) {
-  return <View style={{ flexDirection: 'row', alignItems: 'center', height: 56, paddingHorizontal: 8 }}>
+// Back button on the left, two-segment progress on the right
+function TopBar({ onBack, step }) {
+  return <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 12 }}>
     <Pressable onPress={onBack} hitSlop={10} accessibilityRole="button" accessibilityLabel="Back"
-      style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      <Ionicons name="arrow-back" size={24} color={C.text} />
+      style={{ width: 42, height: 42, borderRadius: radius.md, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name="chevron-back" size={22} color={C.text} />
     </Pressable>
-    <Text style={{ flex: 1, textAlign: 'center', color: C.accent, fontSize: 19, fontWeight: '700' }} numberOfLines={1}>{title}</Text>
-    <View style={{ width: 44 }}>{right}</View>
+    <View style={{ flex: 1 }} />
+    {!!step && [1, 2].map((n) => <View key={n} style={{ width: 28, height: 6, borderRadius: 3, marginLeft: 6, backgroundColor: n <= step ? C.accent : C.line }} />)}
   </View>;
 }
 
-function PillButton({ title, onPress, disabled, busy }) {
+function Hero({ icon, title, children }) {
+  return <View style={{ marginBottom: 24 }}>
+    <View style={{ width: 56, height: 56, borderRadius: radius.lg, backgroundColor: withAlpha(C.accent, 0.14), borderWidth: 1, borderColor: C.accent, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
+      <Ionicons name={icon} size={28} color={C.accent} />
+    </View>
+    <Text style={{ color: C.text, fontSize: 28, fontWeight: '800', letterSpacing: -1, lineHeight: 34, marginBottom: 8 }}>{title}</Text>
+    <Text style={{ color: C.muted, fontSize: 15, lineHeight: 22 }}>{children}</Text>
+  </View>;
+}
+
+function MainButton({ title, onPress, disabled, busy }) {
   return <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled || busy}
-    style={{
-      alignSelf: 'center', minWidth: 140, height: 46, paddingHorizontal: 28, borderRadius: 999, overflow: 'hidden',
-      alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.45 : 1, flexDirection: 'row',
-    }}>
+    style={{ minHeight: 56, paddingHorizontal: 20, borderRadius: radius.md, backgroundColor: C.accent, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', opacity: disabled ? 0.45 : 1 }}>
     <AccentFill />
-    {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={{ color: C.onAccent, fontSize: 15, fontWeight: '800' }}>{title}</Text>}
+    {busy ? <ActivityIndicator color={C.onAccent} /> : <>
+      <Text style={{ color: C.onAccent, fontSize: 16, fontWeight: '800', textAlign: 'center' }}>{title}</Text>
+      <Ionicons name="arrow-forward" size={19} color={C.onAccent} style={{ marginLeft: 10 }} />
+    </>}
   </Pressable>;
 }
 
@@ -66,8 +75,9 @@ function CountryPicker({ visible, onClose, onPick, selected }) {
   }, [q]);
   return <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
     <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-      <Header title={t('pv.chooseCountry')} onBack={onClose} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 6, borderBottomWidth: 2, borderBottomColor: C.accent }}>
+      <TopBar onBack={onClose} />
+      <Text style={{ color: C.text, fontSize: 24, fontWeight: '800', marginHorizontal: 20, marginBottom: 12 }}>{t('pv.chooseCountry')}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, marginBottom: 8, paddingHorizontal: 14, borderWidth: 1, borderColor: C.line, borderRadius: radius.md, backgroundColor: C.inset }}>
         <Ionicons name="search" size={19} color={C.muted} />
         <TextInput value={q} onChangeText={setQ} placeholder={t('pv.searchCountry')} placeholderTextColor={C.muted}
           style={{ flex: 1, color: C.text, paddingVertical: 10, paddingHorizontal: 10 }} autoCorrect={false} />
@@ -83,39 +93,21 @@ function CountryPicker({ visible, onClose, onPick, selected }) {
   </Modal>;
 }
 
-// WhatsApp-style "Is this number correct?" sheet
-function ConfirmNumber({ visible, number, onEdit, onOk }) {
-  const { t } = usePrefs();
-  return <Modal visible={visible} transparent animationType="fade" onRequestClose={onEdit}>
-    <View style={{ flex: 1, backgroundColor: C.scrimStrong, justifyContent: 'center', padding: 28 }}>
-      <View style={{ backgroundColor: C.card, borderRadius: 28, padding: 22, maxWidth: 420, width: '100%', alignSelf: 'center' }}>
-        <Text style={{ color: C.text, fontSize: 15, lineHeight: 22 }}>{t('pv.confirmIntro')}</Text>
-        <Text style={{ color: C.text, fontSize: 20, fontWeight: '700', marginVertical: 12 }}>{number}</Text>
-        <Text style={{ color: C.text, fontSize: 15, lineHeight: 22, opacity: 0.85 }}>{t('pv.confirmQ')}</Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: 22 }}>
-          <Pressable onPress={onEdit} style={{ padding: 10, marginRight: 8 }}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 15 }}>{t('pv.edit')}</Text></Pressable>
-          <Pressable onPress={onOk} style={{ padding: 10 }}><Text style={{ color: C.accent, fontWeight: '700', fontSize: 15 }}>{t('pv.ok')}</Text></Pressable>
-        </View>
-      </View>
-    </View>
-  </Modal>;
-}
-
-// Six underlined cells over one invisible input, like WhatsApp's code entry
+// Six boxes over one invisible input
 function CodeInput({ value, onChange, disabled, shake }) {
   const ref = useRef(null);
   const [focused, setFocused] = useState(true);
   const x = shake.interpolate({ inputRange: [-1, 0, 1], outputRange: [-10, 0, 10] });
   useEffect(() => { const id = setTimeout(() => ref.current?.focus(), 350); return () => clearTimeout(id); }, []);
   return <Pressable onPress={() => ref.current?.focus()} accessibilityLabel="Verification code">
-    <Animated.View style={{ flexDirection: 'row', justifyContent: 'center', transform: [{ translateX: x }] }}>
+    <Animated.View style={{ flexDirection: 'row', direction: 'ltr', transform: [{ translateX: x }] }}>
       {Array.from({ length: CODE_LENGTH }).map((_, i) => {
         const active = focused && !disabled && i === Math.min(value.length, CODE_LENGTH - 1);
         return <View key={i} style={{
-          width: 40, marginHorizontal: i === 2 ? 14 : 4, paddingBottom: 6, alignItems: 'center',
-          borderBottomWidth: active ? 3 : 2, borderBottomColor: active ? C.accent : C.line,
+          flex: 1, height: 58, marginHorizontal: 3, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md,
+          backgroundColor: value[i] ? withAlpha(C.accent, 0.12) : C.inset, borderWidth: active ? 2 : 1, borderColor: active || value[i] ? C.accent : C.line,
         }}>
-          <Text style={{ fontSize: 30, fontWeight: '600', color: C.text, height: 40, lineHeight: 40 }}>{value[i] || ''}</Text>
+          <Text style={{ fontSize: 24, fontWeight: '700', color: C.text }}>{value[i] || ''}</Text>
         </View>;
       })}
     </Animated.View>
@@ -129,13 +121,11 @@ function CodeInput({ value, onChange, disabled, shake }) {
 
 const mmss = (n) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
 
-function ResendRow({ icon, label, seconds, onPress, disabled }) {
-  const ready = seconds <= 0 && !disabled;
+function ResendTile({ icon, label, onPress, ready }) {
   return <Pressable onPress={ready ? onPress : undefined} accessibilityRole="button" accessibilityState={{ disabled: !ready }}
-    style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, opacity: ready ? 1 : 0.55 }}>
-    <Ionicons name={icon} size={22} color={ready ? C.accent : C.muted} style={{ width: 34 }} />
-    <Text style={{ flex: 1, color: ready ? C.accent : C.muted, fontSize: 16, fontWeight: '600' }}>{label}</Text>
-    {seconds > 0 && <Text style={{ color: C.muted, fontSize: 15 }}>{mmss(seconds)}</Text>}
+    style={{ flex: 1, alignItems: 'center', paddingVertical: 12, paddingHorizontal: 4, marginHorizontal: 4, borderRadius: radius.md, borderWidth: 1, borderColor: ready ? C.accent : C.line, backgroundColor: C.card, opacity: ready ? 1 : 0.55 }}>
+    <Ionicons name={icon} size={22} color={ready ? C.accent : C.muted} />
+    <Text style={{ marginTop: 6, color: ready ? C.text : C.muted, fontSize: 12, fontWeight: '600', textAlign: 'center' }}>{label}</Text>
   </Pressable>;
 }
 
@@ -152,7 +142,6 @@ export default function PhoneVerify({ api, initialPhone = '', onVerified, onCanc
   const [country, setCountry] = useState(COUNTRIES[0]);
   const [digits, setDigits] = useState('');
   const [picker, setPicker] = useState(false);
-  const [confirm, setConfirm] = useState(false);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -211,69 +200,58 @@ export default function PhoneVerify({ api, initialPhone = '', onVerified, onCanc
     if (step === 'code') { setStep('phone'); setCode(''); setError(''); } else onCancel?.();
   };
 
+  const column = { flexGrow: 1, width: '100%', maxWidth: 420, alignSelf: 'center', paddingHorizontal: 24, paddingBottom: 24 };
+
   return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
-    <StatusBar barStyle="light-content" />
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      {step === 'phone' ? <>
-        <Header title={t('pv.title')} onBack={goBack} />
-        <View style={{ flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center', paddingHorizontal: 28 }}>
-          <Text style={{ color: C.text, textAlign: 'center', fontSize: 15, lineHeight: 22, marginTop: 14 }}>{t('pv.intro')}</Text>
-          <Text style={{ color: C.accent, textAlign: 'center', fontSize: 15, marginTop: 4 }}>{t('pv.whatsMyNumber')}</Text>
+      <TopBar onBack={goBack} step={step === 'phone' ? 1 : 2} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={column}>
+        {step === 'phone' ? <>
+          <Hero icon="phone-portrait-outline" title={t('pv.title')}>{t('pv.intro')}</Hero>
 
-          <Pressable onPress={() => setPicker(true)} accessibilityRole="button"
-            style={{ flexDirection: 'row', alignItems: 'center', marginTop: 30, paddingBottom: 10, borderBottomWidth: 2, borderBottomColor: C.accent }}>
-            <Text style={{ fontSize: 22, marginRight: 12 }}>{flag(country.iso)}</Text>
-            <Text style={{ flex: 1, color: C.text, fontSize: 18, textAlign: 'center' }}>{country.name}</Text>
-            <Ionicons name="caret-down" size={16} color={C.accent} />
-          </Pressable>
-
-          <View style={{ flexDirection: 'row', marginTop: 12 }}>
-            <View style={{ width: 84, flexDirection: 'row', alignItems: 'center', borderBottomWidth: 2, borderBottomColor: C.accent, paddingBottom: 8, marginRight: 14 }}>
-              <Text style={{ color: C.muted, fontSize: 20, marginRight: 4 }}>+</Text>
-              <Text style={{ color: C.text, fontSize: 20 }}>{country.dial}</Text>
-            </View>
+          <View style={{ flexDirection: 'row', direction: 'ltr', alignItems: 'stretch', borderWidth: 1, borderColor: valid ? C.accent : C.line, borderRadius: radius.md, backgroundColor: C.inset, overflow: 'hidden' }}>
+            <Pressable onPress={() => setPicker(true)} accessibilityRole="button" accessibilityLabel={t('pv.chooseCountry')}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, backgroundColor: C.card, borderRightWidth: 1, borderRightColor: C.line }}>
+              <Text style={{ fontSize: 20, marginRight: 6 }}>{flag(country.iso)}</Text>
+              <Text style={{ color: C.text, fontSize: 16, fontWeight: '700', marginRight: 4 }}>+{country.dial}</Text>
+              <Ionicons name="chevron-down" size={14} color={C.muted} />
+            </Pressable>
             <TextInput value={groupDigits(digits)} onChangeText={(v) => { setError(''); setDigits(v.replace(/\D/g, '').slice(0, 13)); }}
               placeholder={t('pv.phonePh')} placeholderTextColor={C.muted} keyboardType="phone-pad" autoFocus maxFontSizeMultiplier={1.2}
-              textContentType="telephoneNumber" autoComplete="tel" returnKeyType="next" onSubmitEditing={() => valid && setConfirm(true)}
-              style={{ flex: 1, color: C.text, fontSize: 20, letterSpacing: 0.5, paddingVertical: 0, paddingBottom: 8, borderBottomWidth: 2, borderBottomColor: C.accent }} />
+              textContentType="telephoneNumber" autoComplete="tel" returnKeyType="send" onSubmitEditing={() => valid && !busy && send('sms')}
+              style={{ flex: 1, minWidth: 0, color: C.text, fontSize: 19, minHeight: 58, paddingHorizontal: 14 }} />
           </View>
 
-          <Text style={{ color: C.muted, textAlign: 'center', fontSize: 13, marginTop: 16 }}>{t('pv.carrier')}</Text>
-          {!!error && <Text style={{ color: C.danger, textAlign: 'center', marginTop: 14 }}>{error}</Text>}
-          <View style={{ flex: 1 }} />
-          <View style={{ paddingBottom: 24 }}>
-            <PillButton title={t('pv.next')} disabled={!valid} busy={busy} onPress={() => setConfirm(true)} />
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', marginTop: 12 }}>
+            <Ionicons name="lock-closed-outline" size={15} color={C.muted} style={{ marginRight: 8, marginTop: 1 }} />
+            <Text style={{ flex: 1, color: C.muted, fontSize: 13, lineHeight: 18 }}>{t('pv.carrier')}</Text>
           </View>
-        </View>
-        <CountryPicker visible={picker} selected={country.iso} onClose={() => setPicker(false)} onPick={(c) => { setCountry(c); setPicker(false); }} />
-        <ConfirmNumber visible={confirm} number={pretty} onEdit={() => setConfirm(false)} onOk={() => { setConfirm(false); send('sms'); }} />
-      </> : <>
-        <Header title={t('pv.verifying', { phone: pretty })} onBack={goBack} />
-        <View style={{ flex: 1, width: '100%', maxWidth: 420, alignSelf: 'center', paddingHorizontal: 24 }}>
-          <Text style={{ color: C.text, textAlign: 'center', fontSize: 15, lineHeight: 22, marginTop: 14 }}>
+          {!!error && <Text style={{ color: C.danger, marginTop: 14 }}>{error}</Text>}
+          <View style={{ flex: 1, minHeight: 28 }} />
+          <MainButton title={valid ? t('pv.sendTo', { phone: pretty }) : t('pv.next')} disabled={!valid} busy={busy} onPress={() => send('sms')} />
+        </> : <>
+          <Hero icon="key-outline" title={t('pv.verifying')}>
             {t(sentVia === 'call' ? 'pv.sentCall' : sentVia === 'whatsapp' ? 'pv.sentWhatsapp' : 'pv.sentSms', { phone: pretty })}{' '}
-            <Text style={{ color: C.accent }} onPress={goBack}>{t('pv.wrongNumber')}</Text>
-          </Text>
+            <Text style={{ color: C.accent, fontWeight: '700' }} onPress={goBack}>{t('pv.wrongNumber')}</Text>
+          </Hero>
 
-          <View style={{ marginTop: 34, minHeight: 90 }}>
-            <CodeInput value={code} onChange={onCode} disabled={busy} shake={shake} />
-            <Text style={{ color: C.muted, textAlign: 'center', fontSize: 13, marginTop: 12 }}>{t('pv.enterCode', { n: CODE_LENGTH })}</Text>
-          </View>
-
-          <View style={{ height: 40, justifyContent: 'center' }}>
+          <CodeInput value={code} onChange={onCode} disabled={busy} shake={shake} />
+          <View style={{ minHeight: 44, justifyContent: 'center', marginTop: 8 }}>
             {busy ? <ActivityIndicator color={C.accent} />
-              : !!error && <Text style={{ color: C.danger, textAlign: 'center' }}>{error}</Text>}
+              : <Text style={{ color: error ? C.danger : C.muted, textAlign: 'center', fontSize: 13 }}>{error || t('pv.enterCode', { n: CODE_LENGTH })}</Text>}
           </View>
 
-          <View style={{ marginTop: 14, borderTopWidth: 1, borderTopColor: C.line }}>
-            <ResendRow icon="chatbubble-ellipses-outline" label={t('pv.resendSms')} seconds={cooldown} disabled={busy} onPress={() => send('sms')} />
-            <View style={{ height: 1, backgroundColor: C.line }} />
-            <ResendRow icon="call-outline" label={t('pv.callMe')} seconds={cooldown} disabled={busy} onPress={() => send('call')} />
-            <View style={{ height: 1, backgroundColor: C.line }} />
-            <ResendRow icon="logo-whatsapp" label={t('pv.viaWhatsapp')} seconds={cooldown} disabled={busy} onPress={() => send('whatsapp')} />
+          <Text style={{ color: C.muted, fontSize: 13, marginTop: 16, marginBottom: 10 }}>
+            {cooldown > 0 ? t('pv.resendIn', { time: mmss(cooldown) }) : t('pv.noCode')}
+          </Text>
+          <View style={{ flexDirection: 'row', marginHorizontal: -4 }}>
+            <ResendTile icon="chatbubble-ellipses-outline" label={t('pv.resendSms')} ready={cooldown <= 0 && !busy} onPress={() => send('sms')} />
+            <ResendTile icon="call-outline" label={t('pv.callMe')} ready={cooldown <= 0 && !busy} onPress={() => send('call')} />
+            <ResendTile icon="logo-whatsapp" label={t('pv.viaWhatsapp')} ready={cooldown <= 0 && !busy} onPress={() => send('whatsapp')} />
           </View>
-        </View>
-      </>}
+        </>}
+      </ScrollView>
+      <CountryPicker visible={picker} selected={country.iso} onClose={() => setPicker(false)} onPick={(c) => { setCountry(c); setPicker(false); }} />
     </KeyboardAvoidingView>
   </SafeAreaView>;
 }

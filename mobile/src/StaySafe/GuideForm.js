@@ -105,7 +105,13 @@ export default function GuideForm({ api, base, id, onClose }) {
     catch (e) { setError(e.message); setBusy(false); }
   }
 
-  if (!loaded) return <View style={s.feed}><ActivityIndicator color={C.accent} style={{ marginTop: 60 }} /></View>;
+  const backLink = (
+    <Pressable onPress={onClose} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingBottom: 0 }}>
+      <Ionicons name="chevron-back" size={22} color={C.accent} />
+      <Text style={{ color: C.accent, fontWeight: '700', marginHorizontal: 4 }}>Back to list</Text>
+    </Pressable>
+  );
+  if (!loaded) return <View style={s.feed}>{backLink}<ActivityIndicator color={C.accent} style={{ marginTop: 60 }} /></View>;
 
   const label = (text) => <Text style={s.label}>{text}</Text>;
   const input = (props) => <TextInput style={s.input} placeholderTextColor={C.muted} autoCorrect={false} {...props} />;
@@ -118,10 +124,7 @@ export default function GuideForm({ api, base, id, onClose }) {
 
   return (
     <View style={s.feed}>
-      <Pressable onPress={onClose} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', padding: 14, paddingBottom: 0 }}>
-        <Ionicons name="chevron-back" size={22} color={C.accent} />
-        <Text style={{ color: C.accent, fontWeight: '700', marginHorizontal: 4 }}>Back to list</Text>
-      </Pressable>
+      {backLink}
       <View style={{ padding: 16, paddingBottom: 0 }}>
         <Text style={s.title}>{currentId == null ? 'New app guide' : 'Edit app guide'}</Text>
       </View>

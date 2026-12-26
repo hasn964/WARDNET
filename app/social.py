@@ -4,17 +4,20 @@ Members post freely (no moderation queue). OFFICIAL posts are created only by th
 publishes an alert, and are shown with an OFFICIAL tag under the "wardnet.security" identity (the
 publishing admin's account is never exposed). Admins can remove any post/comment; removals are audited.
 """
+import json
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .models import AuditEvent, Comment, Follow, OfficialAlert, Post, PostLike, User, utcnow
+from .files import delete_evidence, folder, save_post_media
+from .models import AuditEvent, Comment, Follow, OfficialAlert, Post, PostExtra, PostFlag, PostHide, PostImage, PostLike, PostSave, PostTag, User, utcnow
 from .security import current_user
 
 router = APIRouter()
@@ -26,6 +29,16 @@ OFFICIAL_NAME = 'wardnet.security'
 
 class PostIn(BaseModel):
     body: str = Field(min_length=1, max_length=2000)
+
+class PostMeta(BaseModel):
+    location: str | None = Field(default=None, max_length=100)
+    feeling: Literal['happy', 'safe', 'grateful', 'worried', 'angry', 'sad', 'warning', 'checking'] | None = None
+    music: str | None = Field(default=None, max_length=100)
+    sticker: str | None = Field(default=None, max_length=16)
+    people: list[int] = Field(default_factory=list, max_length=10)
+
+class FlagIn(BaseModel):
+    reason: Literal['spam', 'scam', 'abuse', 'false', 'other']
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=500)
@@ -47,6 +60,17 @@ def post_dicts(db: Session, me: User, posts: list[Post]):
     comments = dict(db.execute(select(Comment.post_id, func.count()).where(Comment.post_id.in_(ids)).group_by(Comment.post_id)).all())
     mine = set(db.scalars(select(PostLike.post_id).where(PostLike.user_id == me.id, PostLike.post_id.in_(ids))))
     users = {u.id: u for u in db.scalars(select(User).where(User.id.in_({p.user_id for p in posts})))}
+    saves = set(db.scalars(select(PostSave.post_id).where(PostSave.user_id == me.id, PostSave.post_id.in_(ids))))
+    flags = dict(db.execute(select(PostFlag.post_id, func.count()).where(PostFlag.post_id.in_(ids)).group_by(PostFlag.post_id)).all()) if me.role == 'ADMIN' else {}
+    images = {}
+    for img in db.scalars(select(PostImage).where(PostImage.post_id.in_(ids)).order_by(PostImage.id)):
+        images.setdefault(img.post_id, []).append({'id': img.id, 'url': f'/api/posts/{img.post_id}/images/{img.id}/',
+                                                    'type': 'video' if img.mime_type.startswith('video/') else 'image'})
+    extras = {x.post_id: x for x in db.scalars(select(PostExtra).where(PostExtra.post_id.in_(ids)))}
+    tagged = {}
+    for post_id, uid, name in db.execute(select(PostTag.post_id, User.id, User.username).join(User, User.id == PostTag.user_id)
+                                         .where(PostTag.post_id.in_(ids)).order_by(User.username)):
+        tagged.setdefault(post_id, []).append({'id': uid, 'username': name})
     alert_ids = [p.alert_id for p in posts if p.alert_id]
     alerts = {a.id: a for a in db.scalars(select(OfficialAlert).where(OfficialAlert.id.in_(alert_ids)))} if alert_ids else {}
     out = []
@@ -55,11 +79,17 @@ def post_dicts(db: Session, me: User, posts: list[Post]):
             'id': p.id,
             'kind': p.kind,
             'body': p.body,
+            'images': images.get(p.id, []),
+            'people': tagged.get(p.id, []),
+            **{k: getattr(extras.get(p.id), k, None) for k in ('location', 'feeling', 'music', 'sticker')},
             'author': _author(p, users),
             'created_at': p.created_at.isoformat(),
             'likes_count': likes.get(p.id, 0),
             'comments_count': comments.get(p.id, 0),
             'liked_by_me': p.id in mine,
+            'saved_by_me': p.id in saves,
+            'is_mine': p.kind == 'USER' and p.user_id == me.id,
+            'reports_count': flags.get(p.id, 0),  # only filled in for admins
             'can_delete': p.user_id == me.id and p.kind == 'USER' or me.role == 'ADMIN',
         }
         a = alerts.get(p.alert_id)
@@ -100,9 +130,11 @@ def create_official_post(db: Session, admin: User, alert: OfficialAlert):
 
 # ---------- posts ----------
 @router.get('/api/posts/')
-def feed(scope: Literal['all', 'following'] = 'all', before: int | None = None, limit: int = Query(20, ge=1, le=50),
+def feed(scope: Literal['all', 'following', 'saved'] = 'all', before: int | None = None, limit: int = Query(20, ge=1, le=50),
          me: User = Depends(current_user), db: Session = Depends(get_db)):
-    stmt = _visible_posts()
+    stmt = _visible_posts().where(Post.id.not_in(select(PostHide.post_id).where(PostHide.user_id == me.id)))
+    if scope == 'saved':
+        stmt = stmt.where(Post.id.in_(select(PostSave.post_id).where(PostSave.user_id == me.id)))
     if scope == 'following':
         followed = select(Follow.following_id).where(Follow.follower_id == me.id)
         stmt = stmt.where(or_(Post.user_id.in_(followed), Post.kind == 'OFFICIAL'))
@@ -114,13 +146,60 @@ def create_post(data: PostIn, me: User = Depends(current_user), db: Session = De
     body = data.body.strip()
     if not body:
         raise HTTPException(400, 'Post cannot be empty')
-    since = utcnow() - timedelta(days=1)
-    if db.scalar(select(func.count()).select_from(Post).where(Post.user_id == me.id, Post.kind == 'USER', Post.created_at > since)) >= MAX_POSTS_PER_DAY:
-        raise HTTPException(429, 'Daily post limit reached')
+    _check_daily_limit(db, me)
     post = Post(user_id=me.id, kind='USER', body=body)
     db.add(post)
     db.commit()
     return post_dicts(db, me, [post])[0]
+
+
+def _check_daily_limit(db: Session, me: User):
+    since = utcnow() - timedelta(days=1)
+    if db.scalar(select(func.count()).select_from(Post).where(Post.user_id == me.id, Post.kind == 'USER', Post.created_at > since)) >= MAX_POSTS_PER_DAY:
+        raise HTTPException(429, 'Daily post limit reached')
+
+
+@router.post('/api/posts/compose/', status_code=201)
+async def compose_post(body: str = Form('', max_length=2000), meta: str = Form('{}', max_length=2000),
+                       images: list[UploadFile] | None = File(None),
+                       me: User = Depends(current_user), db: Session = Depends(get_db)):
+    """A post with media and/or details. `images` holds photos, GIFs or one video; `meta` is PostMeta as JSON."""
+    try:
+        info = PostMeta.model_validate(json.loads(meta))
+    except (ValueError, ValidationError):
+        raise HTTPException(400, 'Invalid post details')
+    details = {k: (getattr(info, k) or '').strip() or None for k in ('location', 'feeling', 'music', 'sticker')}
+    uploads = images or []
+    if not body.strip() and not uploads and not any(details.values()):
+        raise HTTPException(400, 'Post cannot be empty')
+    people = set(info.people) - {me.id}
+    if people and len(set(db.scalars(select(User.id).where(User.id.in_(people))))) != len(people):
+        raise HTTPException(400, 'A tagged person no longer exists')
+    _check_daily_limit(db, me)
+    saved = await save_post_media(uploads)  # validates type and size, strips private metadata
+    try:
+        post = Post(user_id=me.id, kind='USER', body=body.strip())
+        db.add(post)
+        db.flush()
+        db.add_all([PostImage(post_id=post.id, storage_key=key, mime_type=mime) for key, mime, _ in saved])
+        db.add_all([PostTag(post_id=post.id, user_id=uid) for uid in people])
+        if any(details.values()):
+            db.add(PostExtra(post_id=post.id, **details))
+        db.commit()
+    except Exception:
+        db.rollback()
+        delete_evidence([key for key, _, _ in saved])
+        raise
+    return post_dicts(db, me, [post])[0]
+
+
+@router.get('/api/posts/{post_id}/images/{image_id}/')
+def post_image(post_id: int, image_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    img = db.get(PostImage, image_id)
+    if img is None or img.post_id != post_id or not (folder() / img.storage_key).is_file():
+        raise HTTPException(404, 'File not found')
+    return FileResponse(folder() / img.storage_key, media_type=img.mime_type,
+                        headers={'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff'})
 
 
 @router.delete('/api/posts/{post_id}/', status_code=204)
@@ -131,8 +210,61 @@ def delete_post(post_id: int, me: User = Depends(current_user), db: Session = De
         raise HTTPException(403, 'You can only delete your own posts')
     if not own:
         _audit(db, me, 'DELETE_POST', 'post', post.id, f'Removed post by user {post.user_id} (kind {post.kind})')
+    keys = list(db.scalars(select(PostImage.storage_key).where(PostImage.post_id == post.id)))
+    for table in (PostImage, PostExtra, PostTag, PostSave, PostHide, PostFlag):
+        db.execute(delete(table).where(table.post_id == post.id))
     db.delete(post)
     db.commit()
+    delete_evidence(keys)
+
+
+@router.patch('/api/posts/{post_id}/')
+def edit_post(post_id: int, data: PostIn, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    post = _get_post(db, post_id)
+    if post.kind != 'USER' or post.user_id != me.id:
+        raise HTTPException(403, 'You can only edit your own posts')
+    body = data.body.strip()
+    if not body:
+        raise HTTPException(400, 'Post cannot be empty')
+    post.body = body
+    db.commit()
+    return post_dicts(db, me, [post])[0]
+
+
+def _mark(db: Session, row):
+    try:
+        db.add(row)
+        db.commit()
+    except IntegrityError:  # already there: idempotent
+        db.rollback()
+
+
+@router.post('/api/posts/{post_id}/save/')
+def save_post(post_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    _get_post(db, post_id)
+    _mark(db, PostSave(post_id=post_id, user_id=me.id))
+    return {'saved': True}
+
+
+@router.delete('/api/posts/{post_id}/save/')
+def unsave_post(post_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    db.execute(delete(PostSave).where(PostSave.post_id == post_id, PostSave.user_id == me.id))
+    db.commit()
+    return {'saved': False}
+
+
+@router.post('/api/posts/{post_id}/hide/', status_code=204)
+def hide_post(post_id: int, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    _get_post(db, post_id)
+    _mark(db, PostHide(post_id=post_id, user_id=me.id))
+
+
+@router.post('/api/posts/{post_id}/report/', status_code=204)
+def report_post(post_id: int, data: FlagIn, me: User = Depends(current_user), db: Session = Depends(get_db)):
+    post = _get_post(db, post_id)
+    if post.kind != 'USER' or post.user_id == me.id:
+        raise HTTPException(400, 'This post cannot be reported')
+    _mark(db, PostFlag(post_id=post_id, user_id=me.id, reason=data.reason))
 
 
 @router.post('/api/posts/{post_id}/like/')

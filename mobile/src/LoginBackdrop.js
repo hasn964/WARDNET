@@ -61,7 +61,7 @@ function BinaryRain({ light }) {
     const ctx = canvas.getContext('2d');
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const bg = light ? lightColors.bg : colors.bg, fg = light ? lightColors.neon : colors.neon;
-    const fade = light ? 'rgba(241,247,243,0.08)' : 'rgba(6,10,8,0.08)';
+    const fade = light ? 'rgba(248,248,248,0.08)' : 'rgba(15,15,15,0.08)';
     const SIZE = 16, STEP = 1 / 60; // columns advance in "rows per frame at 60fps", scaled by real elapsed time
     let cols = [], w = 0, h = 0, raf = 0, prev = 0;
     const setup = () => {

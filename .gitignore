@@ -13,3 +13,5 @@ mobile/dist/
 mobile/web-build/
 *.log
 .DS_Store
+.env.local
+.env.*.local

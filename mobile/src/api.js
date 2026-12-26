@@ -3,13 +3,13 @@ import * as SecureStore from 'expo-secure-store';
 import { fetch as expoFetch } from 'expo/fetch';
 import Constants from 'expo-constants';
 
-export const DEFAULT_API_URL = Platform.OS === 'web'
-  ? 'http://127.0.0.1:8000'
-  : 'http://192.168.0.106:8000';
+export const normalizeBaseUrl = value => (value || '').trim().replace(/\/+$/, '');
+
+// Set by the npm start scripts, or by you in mobile/.env.local (see mobile/.env.example).
+const ENV_API_URL = normalizeBaseUrl(process.env.EXPO_PUBLIC_API_URL);
+export const DEFAULT_API_URL = ENV_API_URL || 'http://127.0.0.1:8000';
 const SERVER_KEY = 'wardnet_api_url';
 const TOKEN_KEY = 'wardnet_auth_token';
-
-export const normalizeBaseUrl = value => (value || '').trim().replace(/\/+$/, '');
 
 export async function loadSetting(key) {
   if (Platform.OS === 'web') return window.sessionStorage.getItem(key);
@@ -63,6 +63,7 @@ const API_PORT = 8000;
 function candidateServers(saved) {
   const list = [];
   const add = (u) => { const v = normalizeBaseUrl(u); if (v && !list.includes(v)) list.push(v); };
+  add(ENV_API_URL); // an explicit address beats one remembered from an earlier network
   add(saved);
   // Browser: the API runs on the same machine that serves the page
   if (Platform.OS === 'web' && typeof window !== 'undefined') add(`http://${window.location.hostname}:${API_PORT}`);
@@ -94,7 +95,8 @@ async function isAlive(base, ms = 2500) {
 export async function discoverServer() {
   const saved = await loadSetting(SERVER_KEY);
   const list = candidateServers(saved);
-  const alive = await Promise.all(list.map((b) => isAlive(b)));
+  // Internet tunnels answer more slowly than a computer on the same network.
+  const alive = await Promise.all(list.map((b) => isAlive(b, b.startsWith('https:') ? 6000 : 2500)));
   const found = list[alive.indexOf(true)] || null;
   if (found && found !== saved) await saveSetting(SERVER_KEY, found);
   return found;
